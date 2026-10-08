@@ -23,7 +23,7 @@
 | `grammar_lessons` | `id`, `title`, `summary`, `level`, `content_source_id`, `status`, `sort_order` | 独立语法模块；不充当文章语法解析。 |
 | `grammar_questions` | `id`, `grammar_lesson_id`, `sort_order`, `kind`, `prompt`, `options_json`, `answer`, `explanation` | 独立语法练习，可从目前一题扩充为多题。 |
 | `puzzle_sets` | `id`, `title`, `subtitle`, `icon_asset`, `source_reading_item_id?`, `status`, `sort_order` | `source_reading_item_id` 可为空；即使有关联，也由拼句模块独立管理、发布和排序。 |
-| `puzzle_sentences` | `id`, `puzzle_set_id`, `sort_order`, `prompt_cn`, `answer_text`, `tokens_json` | `tokens_json` 给每个词块稳定标识，支持重复单词；正确顺序仅留服务端。`(puzzle_set_id, sort_order)` 唯一。 |
+| `puzzle_sentences` | `id`, `puzzle_set_id`, `sort_order`, `prompt_cn`, `answer_text`, `tokens_json`, `answer_token_ids_json` | `tokens_json` 给每个词块稳定标识，支持重复单词；正确顺序单独存 `answer_token_ids_json`，仅留服务端，不随题目返回。`(puzzle_set_id, sort_order)` 唯一。 |
 | `daily_word_plans` | `plan_date`, `status`, `published_at` | 每日一份计划；后一天直接切换新计划，前一天未学完也不顺延。 |
 | `daily_word_plan_items` | `plan_date`, `word_id`, `sort_order` | 指向同一单词库；`(plan_date, word_id)` 和 `(plan_date, sort_order)` 唯一。 |
 
@@ -70,4 +70,4 @@
 | `dailyWordIndexes()` | `daily_word_plans`、`daily_word_plan_items` | 生产环境由后台发布每日清单，不再按本地数组轮换。 |
 | `uni` 本地学习记录 | 上述用户记录表 | 对接时单独决定是否一次性导入测试期本地记录；不能把数组下标原样上传。 |
 
-待确定：后端语言/框架、数据库、部署位置、正式用户登录方式和测试期本地记录是否需要迁移。这些决定不改变上述模块边界与稳定 ID 约定。
+已确定：后端使用 Laravel 13 + PHP 8.4，目标生产数据库为 MySQL 8.4 LTS，部署在用户自有云服务器。已在 `backend/database/migrations/` 创建迁移，当前仅以本地 SQLite 验证迁移；MySQL 8.4 集成验证仍待进行。正式用户登录方式和测试期本地记录是否迁移尚未确定。

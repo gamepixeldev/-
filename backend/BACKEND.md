@@ -1,0 +1,28 @@
+# 精读英语 API
+
+Laravel 13 + PHP 8.4。生产数据库目标为 MySQL 8.4 LTS。后端与 uni-app 前端分目录，接口前缀为 `/api/v1`。
+
+## 当前完成情况
+
+- 已建立内容与学习记录表的迁移（未连接或修改现有 MySQL 服务）。
+- 已实现文章/章节、系列、重点词汇、阅读题、单词、语法题及拼句集合的部分公开接口。
+- 阅读题和语法题在获取题目时不返回答案，提交后才返回判定。
+- 用户登录、学习记录写入、富文本发布/清理、内容管理后台和前端 API 对接尚未实现。不要把当前工程当作可上线版本。
+
+完整接口边界见 `../docs/api-contract-v1.md`。
+
+## 本地运行
+
+要求 PHP 8.4、Composer 2，启用 `openssl`、`mbstring`、`fileinfo`、`pdo_mysql`（测试另需 `pdo_sqlite`）等扩展。
+
+1. 在 `backend/` 执行 `composer install`。
+2. 复制 `.env.example` 为 `.env`，填写独立的开发数据库连接；不要填写现有生产数据库账号。
+3. 执行 `php artisan key:generate`、`php artisan migrate`。
+4. 执行 `php artisan serve`，通过 `/api/v1/reading-items` 等路径访问。新数据库尚未导入内容时，列表为空。
+5. 执行 `php artisan test` 运行 SQLite 内存库测试。
+
+当前开发机在忽略的 `.local-tools/` 中保存了临时 PHP 扩展配置。它不属于部署配置，也不会提交到 Git。
+
+## 上线前必须完成
+
+实现微信登录与管理员鉴权、服务端进度写入、富文本安全清理、管理端发布校验、内容来源/授权审核、MySQL 8.4 集成测试、异机备份与恢复演练，以及小程序和未来 App 的 HTTPS API 域名配置。
