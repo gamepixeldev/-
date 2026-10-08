@@ -1,20 +1,52 @@
 <template>
-  <StudyLayout title="精读" :show-back="false" :theme-class="shelf === 'mag' ? 'external-theme' : ''">
+  <StudyLayout title="精读" :show-back="false" :theme-class="shelf === 'mag' ? 'external-theme' : ''" @load-more="loadMore">
     <view class="page reading-page">
       <view class="tabs"><view class="design-tab" :class="{on:shelf === 'easy'}" @tap="shelf='easy'">轻松阅读</view><view class="design-tab" :class="{on:shelf === 'mag'}" @tap="shelf='mag'">外刊</view></view>
-      <view v-if="shelf === 'easy'"><view class="filters"><text v-for="option in ['全部','初级','高级']" :key="option" class="filter" :class="{on:filter === option}" @tap="filter=option">{{ option }}</text></view><view class="article-list"><view v-for="article in filteredArticles" :key="article.id" class="article" @tap="openArticle(articles.indexOf(article))"><view class="art" :class="article.theme"><text>{{ article.icon }}</text></view><view class="article-info"><text class="design-article-title">{{ article.translation }}</text><text class="design-article-desc">{{ article.title }}</text><view class="tags"><text class="tag">原创故事</text><text class="tag">{{ article.level }}</text><text class="tag">{{ storyWordCounts[articles.indexOf(article)] }} 词</text></view></view><text class="arr">›</text></view></view></view>
+      <view v-if="shelf === 'easy'">
+        <view class="filters"><text v-for="option in ['全部','初级','高级']" :key="option" class="filter" :class="{on:filter === option}" @tap="setFilter(option)">{{ option }}</text></view>
+        <view v-if="loading && !apiArticles.length" class="card word-empty"><text class="card-title">正在加载文章…</text></view>
+        <view v-else-if="loadError && !apiArticles.length" class="card word-empty"><text class="card-title">文章加载失败</text><text class="card-sub">{{ loadError }}</text><text class="inline-link" @tap="reload">重试　›</text></view>
+        <view v-else-if="!filteredArticles.length" class="card word-empty"><text class="card-title">暂无文章</text></view>
+        <view v-else class="article-list"><view v-for="article in filteredArticles" :key="article.id" class="article" @tap="openArticle(article)"><view class="art" :class="readingVisual(article).theme"><text>{{ readingVisual(article).icon }}</text></view><view class="article-info"><text class="design-article-title">{{ article.translation }}</text><text class="design-article-desc">{{ article.title }}</text><view class="tags"><text class="tag">原创故事</text><text class="tag">{{ article.level }}</text><text class="tag">约 {{ article.minutes }} 分钟</text></view></view><text class="arr">›</text></view></view>
+        <view v-if="loading && apiArticles.length" class="card word-empty"><text class="card-sub">正在加载更多…</text></view>
+      </view>
       <view v-else class="shelf external-shelf"><view class="external-intro"><text class="eyebrow">READING COLLECTION</text><text class="external-heading">外刊小说</text></view><view v-for="(series,i) in externalSeries" :key="series.id" class="mag external-book" @tap="openSeries(i)"><view class="mag-cover" :class="series.theme"><view class="cover-sun"></view><view class="cover-hill hill-back"></view><view class="cover-hill hill-front"></view><view class="cover-art">{{ series.icon }}</view><text class="cover-kicker">A SHORT STORY</text><text class="cover-title">{{ series.title }}</text><text class="cover-label">{{ series.level }} · {{ series.chapters.length }} 章</text></view><text class="mag-name">{{ series.translation }}</text><text class="mag-note">{{ series.description }}</text><text class="external-author">{{ series.author }}</text></view></view>
     </view>
   </StudyLayout>
 </template>
 <script setup>
 import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
-import { articles, externalSeries } from '../index/learning-data.js'
+import { externalSeries } from '../index/learning-data.js'
+import { readingApi } from '../../services/reading-api.js'
+import { readingVisual } from '../../features/reading/reading-visual.js'
+
 const shelf = ref('easy')
 const filter = ref('全部')
-const storyWordCounts = [148, 126]
-const filteredArticles = computed(() => filter.value === '全部' ? articles : articles.filter((article,index) => filter.value === '高级' ? index > 0 : index === 0))
-function openArticle(index) { uni.navigateTo({url:'/pages/reading/article?item=' + index}) }
+const apiArticles = ref([])
+const nextCursor = ref(null)
+const loading = ref(false)
+const loadError = ref('')
+const filteredArticles = computed(() => apiArticles.value)
+let requestVersion = 0
+
+onLoad(() => reload())
+function reload() { requestVersion++; apiArticles.value = []; nextCursor.value = null; loadError.value = ''; loading.value = false; loadMore(true) }
+function setFilter(option) { if (filter.value === option) return; filter.value = option; reload() }
+async function loadMore(initial = false) {
+  if (shelf.value !== 'easy' || loading.value || (!initial && !nextCursor.value)) return
+  const version = requestVersion
+  loading.value = true
+  loadError.value = ''
+  try {
+    const result = await readingApi.articles(nextCursor.value,filter.value === '全部' ? '' : filter.value)
+    if (version !== requestVersion) return
+    apiArticles.value = [...apiArticles.value, ...(result.items || [])]
+    nextCursor.value = result.nextCursor || null
+  } catch (error) { if (version === requestVersion) loadError.value = error.message }
+  finally { if (version === requestVersion) loading.value = false }
+}
+function openArticle(article) { uni.navigateTo({url:'/pages/reading/article?id=' + encodeURIComponent(article.id)}) }
 function openSeries(index) { uni.navigateTo({url:'/pages/reading/series?item=' + index}) }
 </script>

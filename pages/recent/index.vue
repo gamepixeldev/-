@@ -18,7 +18,7 @@ const selectedCategory = ref('reading')
 const pageSize = ref(10)
 const scrollTop = ref(0)
 const categories = computed(() => [
-  {id:'reading',label:'精读',items:recentItems.value.filter(item => ['article','externalArticle'].includes(item.type))},
+  {id:'reading',label:'精读',items:recentItems.value.filter(item => ['article','apiArticle','externalArticle'].includes(item.type))},
   {id:'grammar',label:'语法',items:recentItems.value.filter(item => item.type === 'grammar')},
   {id:'word',label:'单词',items:recentItems.value.filter(item => item.type === 'word' && wordCompletion.value[words[item.index]?.word])},
   {id:'puzzle',label:'拼句',items:recentItems.value.filter(item => item.type === 'puzzle')}

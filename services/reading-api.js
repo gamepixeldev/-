@@ -1,0 +1,30 @@
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+
+function request(path, method = 'GET', data) {
+  return new Promise((resolve, reject) => {
+    uni.request({
+      url: apiBaseUrl + '/api/v1' + path,
+      method,
+      data,
+      header: { Accept: 'application/json' },
+      success(response) {
+        if (response.statusCode >= 200 && response.statusCode < 300) resolve(response.data)
+        else reject(new Error(response.data?.error?.message || `请求失败（${response.statusCode}）`))
+      },
+      fail(error) { reject(new Error(error.errMsg || '网络连接失败')) }
+    })
+  })
+}
+
+export const readingApi = {
+  articles(cursor, level = '') {
+    const query = '?kind=article&limit=20' + (level ? '&level=' + encodeURIComponent(level) : '') + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')
+    return request('/reading-items' + query)
+  },
+  article(id) { return request('/reading-items/' + encodeURIComponent(id)) },
+  words(id) { return request('/reading-items/' + encodeURIComponent(id) + '/words') },
+  grammar(id) { return request('/reading-items/' + encodeURIComponent(id) + '/grammar-analysis') },
+  questions(id) { return request('/reading-items/' + encodeURIComponent(id) + '/questions') },
+  checkQuestion(id, answer) { return request('/reading-questions/' + encodeURIComponent(id) + '/check', 'POST', { answer }) },
+  word(id) { return request('/words/' + encodeURIComponent(id)) }
+}

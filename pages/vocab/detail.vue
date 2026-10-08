@@ -3,6 +3,7 @@
     <view class="page word-detail-page"><view class="word-hero"><view class="word-hero-top"><view class="word-source"><text class="eyebrow">{{ dailyStudy ? '今日单词' : scope.isScoped ? scope.isExternal ? '本章重点词汇' : '本文重点词汇' : '单词详解' }}</text><text v-if="dailyStudy || scope.isScoped" class="word-source-progress">{{ position + 1 }}/{{ studyIndexes.length }}</text></view><text class="favorite-toggle" :class="{active:isFavorite}" @tap="toggleFavorite">{{ isFavorite ? '★' : '☆' }}</text></view><text class="word-display">{{ currentWord.word }}</text><view class="pronounce-row"><text class="pronunciation">{{ currentWord.ipa }}</text></view><view class="word-badges"><text class="tag">{{ currentWord.pos }}</text><text class="tag">{{ currentWord.frequency }}</text><text v-if="dailyStudy && isLearned && !isTodayDone" class="tag prior-learned-tag">曾学过 · 今日待练</text><text v-else-if="isLearned" class="tag learned-tag">✓ 已学完</text></view><text class="meaning">{{ currentWord.meaning }}</text></view><view v-if="content.type === 'officialAccount'" class="card source-card"><text class="detail-label">公众号文章</text><text class="card-title">{{ content.title || '查看关联的公众号文章' }}</text><text class="card-sub">{{ content.summary || '词汇详解内容来自关联的公众号文章。' }}</text><button class="source-button" @tap="openOfficialArticle(content)">阅读公众号原文</button></view><rich-text v-else class="word-detail-content" :nodes="content.html" /></view>
     <template v-if="!readOnly" #fixed-action><view class="fixed-word-action"><button class="primary-button" @tap="beginSpelling">下一步 · 拼写练习</button></view></template>
   </StudyLayout>
+  <StudyLayout v-else title="单词详解"><view class="page"><view class="card word-empty"><text class="card-title">正在加载单词…</text></view></view></StudyLayout>
 </template>
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
@@ -13,6 +14,7 @@ import { localDayKey } from '../../config/daily-words.js'
 import { scopedWords, studyWordIndexes, wordStudyQuery } from '../../features/vocab/word-scope.js'
 import { loadDailyWordProgress, loadFavoriteWords, loadWordCompletion } from '../../services/study-records.js'
 import { openOfficialArticle } from '../../utils/open-official-article.js'
+import { readingApi } from '../../services/reading-api.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
 const item = ref(0)
@@ -23,9 +25,21 @@ const source = ref('article')
 const articleIndex = ref(-1)
 const seriesIndex = ref(-1)
 const chapterIndex = ref(0)
-onLoad(options => { item.value = Number(options.item || 0); readOnly.value = options.readonly === '1'; dailyStudy.value = options.study === 'daily'; studyDate.value = options.day || ''; source.value = options.source || 'article'; articleIndex.value = options.article === undefined ? -1 : Number(options.article); seriesIndex.value = options.series === undefined ? -1 : Number(options.series); chapterIndex.value = Number(options.chapter || 0); ready.value = true })
-const currentWord = computed(() => words[item.value] || words[0])
-const content = computed(() => getWordContentSource(currentWord.value))
+const apiWord = ref(null)
+onLoad(options => {
+  item.value = Number(options.item || 0)
+  readOnly.value = options.readonly === '1'
+  dailyStudy.value = options.study === 'daily'
+  studyDate.value = options.day || ''
+  source.value = options.source || 'article'
+  articleIndex.value = options.article === undefined ? -1 : Number(options.article)
+  seriesIndex.value = options.series === undefined ? -1 : Number(options.series)
+  chapterIndex.value = Number(options.chapter || 0)
+  if (options.apiWordId) readingApi.word(options.apiWordId).then(word => { apiWord.value = word; ready.value = true }).catch(() => { ready.value = true; uni.showToast({title:'词条内容加载失败',icon:'none'}) })
+  else ready.value = true
+})
+const currentWord = computed(() => apiWord.value ? {...(words[item.value] || words[0]),word:apiWord.value.headword,ipa:apiWord.value.ipa,pos:apiWord.value.partOfSpeech,meaning:apiWord.value.meaning,frequency:apiWord.value.frequencyLabel} : words[item.value] || words[0])
+const content = computed(() => apiWord.value?.contentSource || getWordContentSource(currentWord.value))
 const scope = computed(() => scopedWords(source.value,articleIndex.value,seriesIndex.value,chapterIndex.value))
 const context = computed(() => ({dailyStudy:dailyStudy.value,studyDate:studyDate.value || localDayKey(),source:source.value,articleIndex:articleIndex.value,seriesIndex:seriesIndex.value,chapterIndex:chapterIndex.value}))
 const studyIndexes = computed(() => studyWordIndexes(context.value))
@@ -38,7 +52,7 @@ const isLearned = computed(() => Boolean(completion.value[currentWord.value.word
 const isTodayDone = computed(() => Boolean(todayProgress.value[currentWord.value.word]))
 const scrollTop = ref(0)
 onShow(() => { favoriteIds.value = loadFavoriteWords(); completion.value = loadWordCompletion(); todayProgress.value = loadDailyWordProgress(studyDate.value || localDayKey()) })
-function syncNextWord({from,to}) { if (item.value !== from || readOnly.value) return; item.value = to; scrollTop.value = 1; nextTick(() => { scrollTop.value = 0 }) }
+function syncNextWord({from,to}) { if (item.value !== from || readOnly.value) return; item.value = to; apiWord.value = null; scrollTop.value = 1; nextTick(() => { scrollTop.value = 0 }) }
 onMounted(() => uni.$on('readEnglishAdvanceWord',syncNextWord))
 onUnmounted(() => uni.$off('readEnglishAdvanceWord',syncNextWord))
 function toggleFavorite() {
