@@ -16,6 +16,8 @@ Laravel 13 + PHP 8.4。本地开发使用独立的 MySQL 8.0 数据库，首次�
 
 要求 PHP 8.4、Composer 2，启用 `openssl`、`mbstring`、`fileinfo`、`pdo_mysql`（测试另需 `pdo_sqlite`）等扩展。
 
+本机 Windows 可在项目根目录运行 `powershell -ExecutionPolicy Bypass -File .\scripts\start-backend.ps1`。启动后访问 `http://127.0.0.1:8000/` 或 `http://127.0.0.1:8000/api/v1/reading-items`，按 Ctrl+C 停止。当前本机 `.env` 仍使用 SQLite，接口数据为空；改用本地 MySQL 前须新建独立库并配置 `.env`。
+
 1. 在 `backend/` 执行 `composer install`。
 2. 复制 `.env.example` 为 `.env`，填写本地 MySQL 8.0 中新建的独立开发库连接；不要填写现有业务数据库或线上数据库账号。
 3. 执行 `php artisan key:generate`、`php artisan migrate`。
