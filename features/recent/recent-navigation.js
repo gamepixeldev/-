@@ -2,6 +2,11 @@ import { startPuzzleSession } from '../puzzle/puzzle-session.js'
 
 export function openRecentItem(item) {
   if (item.type === 'puzzle') { startPuzzleSession(item.index); return }
+  // 开发期旧记录保存的是 slug；API 已改用整数 ID，避免跳转到无效详情。
+  if (item.type === 'apiArticle' && !/^\d+$/.test(String(item.articleId))) {
+    uni.switchTab({url:'/pages/reading/index'})
+    return
+  }
   const paths = {
     article:'/pages/reading/article?item=' + item.index,
     apiArticle:'/pages/reading/article?id=' + encodeURIComponent(item.articleId),
