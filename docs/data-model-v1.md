@@ -70,4 +70,4 @@
 | `dailyWordIndexes()` | `daily_word_plans`、`daily_word_plan_items` | 生产环境由后台发布每日清单，不再按本地数组轮换。 |
 | `uni` 本地学习记录 | 上述用户记录表 | 对接时单独决定是否一次性导入测试期本地记录；不能把数组下标原样上传。 |
 
-已确定：后端使用 Laravel 13 + PHP 8.4，目标生产数据库为 MySQL 8.4 LTS，部署在用户自有云服务器。已在 `backend/database/migrations/` 创建迁移，当前仅以本地 SQLite 验证迁移；MySQL 8.4 集成验证仍待进行。正式用户登录方式和测试期本地记录是否迁移尚未确定。
+已确定：后端使用 Laravel 13 + PHP 8.4；本地开发使用 MySQL 8.0 独立数据库，首次上线目标为 MySQL 8.4 LTS，部署在用户自有云服务器。首次可从干净内容库导出并导入线上空库；上线后不能再用本地整库覆盖线上用户数据。已在 `backend/database/migrations/` 创建迁移，当前仅以本地 SQLite 验证迁移；MySQL 集成验证仍待进行。正式用户登录方式和测试期本地记录是否迁移尚未确定。详见 [本地开发与上线流程](./local-first-deployment.md)。
