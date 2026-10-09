@@ -1,5 +1,5 @@
 <template>
-  <StudyLayout v-if="ready" title="拼写练习" immersive :step="spellIndex + 1" :total="spellWords.length" :toast="toastMessage" :back-action="exitSpelling">
+  <StudyLayout v-if="ready" title="拼写练习" immersive :step="apiWord?apiWordPosition+1:spellIndex+1" :total="apiWord?apiWordIds.length:spellWords.length" :toast="toastMessage" :back-action="exitSpelling">
     <view class="page spell-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width:progressPercent + '%'}"></view></view></view><view class="spell-prompt"><text class="eyebrow">根据中文释义拼出单词</text><text class="spell-meaning">{{ currentWord.pos }}　{{ currentWord.meaning }}</text><text class="hint-link" @tap="requestAnswerHint">需要提示？</text></view><view class="card spelling-card"><view class="letter-slots"><view v-for="(letter,i) in slots" :key="i" class="letter-slot" :class="{'answer-correct':checked && letter === currentWord.word.toLowerCase()[i],'answer-wrong':checked && letter !== currentWord.word.toLowerCase()[i]}" @tap="removeLetter(i)">{{ letter || '' }}</view></view><view class="letter-bank"><button v-for="(letter,i) in letterBank" :key="i" class="letter-key" :disabled="usedLetters.includes(i) || answered" @tap="addLetter(i)">{{ letter }}</button></view><view v-if="checked" class="explanation" :class="{'feedback-wrong':!correct}"><text class="explanation-title">{{ correct ? (from === 'worddetail' ? '拼写正确，本词已学完！' : '拼写正确！') : '标红的字母位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ currentWord.word }}　{{ currentWord.meaning }}</text></view></view><view class="bottom-action"><button class="primary-button" @tap="checkOrNext">{{ actionLabel }}</button></view></view>
   </StudyLayout>
 </template>
@@ -13,6 +13,7 @@ import { scopedWords, nextWordIndex, studyWordIndexes, wordStudyQuery } from '..
 import { finishWordStudyStep, advanceWordStudy } from '../../features/vocab/word-navigation.js'
 import { loadDailyWordProgress, loadRecentItems, loadWordCompletion, saveRecentItem } from '../../services/study-records.js'
 import { useRewardedHint } from '../../composables/useRewardedHint.js'
+import { readingApi } from '../../services/reading-api.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
 const item = ref(0)
@@ -21,6 +22,11 @@ const articleIndex = ref(-1)
 const seriesIndex = ref(-1)
 const source = ref('article')
 const chapterIndex = ref(0)
+const readingId = ref('')
+const apiWordId = ref('')
+const apiWordIds = ref([])
+const apiWordPosition = ref(0)
+const apiWord = ref(null)
 const dailyStudy = ref(false)
 const studyDate = ref('')
 const spellIndex = ref(0)
@@ -30,7 +36,7 @@ const spellWords = computed(() => {
   if (from.value === 'articlewordlist') return scopedWords(source.value,articleIndex.value,seriesIndex.value,chapterIndex.value).words
   return words
 })
-const currentWord = computed(() => spellWords.value[spellIndex.value] || words[0])
+const currentWord = computed(() => apiWord.value ? {...(words[item.value]||words[0]),word:apiWord.value.headword,ipa:apiWord.value.ipa,pos:apiWord.value.partOfSpeech,meaning:apiWord.value.meaning,frequency:apiWord.value.frequencyLabel} : spellWords.value[spellIndex.value] || words[0])
 const context = computed(() => ({dailyStudy:dailyStudy.value,studyDate:studyDate.value || localDayKey(),source:source.value,articleIndex:articleIndex.value,seriesIndex:seriesIndex.value,chapterIndex:chapterIndex.value}))
 const slots = ref([])
 const letterBank = ref([])
@@ -39,11 +45,12 @@ const answered = ref(false)
 const checked = ref(false)
 const correct = ref(false)
 const toastMessage = ref('')
-const progressPercent = computed(() => spellWords.value.length ? (spellIndex.value + (answered.value && correct.value ? 1 : 0)) / spellWords.value.length * 100 : 0)
+const progressPercent = computed(() => apiWord.value ? (apiWordPosition.value + (answered.value && correct.value ? 1 : 0)) / Math.max(apiWordIds.value.length,1) * 100 : spellWords.value.length ? (spellIndex.value + (answered.value && correct.value ? 1 : 0)) / spellWords.value.length * 100 : 0)
 const nextIndex = computed(() => nextWordIndex(item.value,context.value))
 const actionLabel = computed(() => {
   if (!answered.value) return '检查拼写'
   if (from.value === 'worddetail') {
+    if (apiWord.value && apiWordPosition.value < apiWordIds.value.length - 1) return '下一个单词'
     if (nextIndex.value >= 0) return '下一个单词'
     if (dailyStudy.value) return '完成今日学习'
     if (source.value === 'external') return '完成本章词汇'
@@ -63,9 +70,9 @@ onLoad(options => {
   chapterIndex.value = Number(options.chapter || 0)
   dailyStudy.value = options.study === 'daily'
   studyDate.value = options.day || ''
+  if (options.apiWordId) { readingId.value=options.readingId||'';apiWordId.value=options.apiWordId;apiWordIds.value=(options.apiWordIds||'').split(',').filter(Boolean);apiWordPosition.value=Math.max(0,Number(options.apiWordPosition||0));readingApi.word(apiWordId.value).then(word=>{apiWord.value=word;spellIndex.value=apiWordPosition.value;setupSpell();ready.value=true}).catch(()=>{ready.value=true;toast('单词加载失败')});return }
   if (from.value === 'today') spellIndex.value = Math.max(0,dailyWordIndexes(studyDate.value || localDayKey(),words.length).indexOf(item.value))
-  setupSpell()
-  ready.value = true
+  setupSpell(); ready.value = true
 })
 onUnmounted(() => clearTimeout(toastTimer))
 function toast(message) { toastMessage.value = message; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastMessage.value = '' },1800) }
@@ -76,9 +83,10 @@ function completeWord() {
   if (from.value !== 'worddetail') return
   const word = currentWord.value
   const index = words.findIndex(entry => entry.word === word.word)
-  if (index < 0) return
   const completion = loadWordCompletion()
   if (!completion[word.word]) { completion[word.word] = true; try { uni.setStorageSync('readEnglishWordCompletion',completion); uni.$emit('readEnglishWordCompletionUpdate') } catch (_) {} }
+  if (apiWord.value) { saveRecentItem(loadRecentItems(),'apiWord',apiWord.value.id,word.word,word.pos+' '+word.meaning,{wordId:apiWord.value.id,word:word.word,partOfSpeech:word.pos,meaning:word.meaning});return }
+  if (index < 0) return
   if (dailyStudy.value && studyWordIndexes(context.value).includes(index)) {
     const next = {...loadDailyWordProgress(context.value.studyDate),[word.word]:true}
     try { uni.setStorageSync('readEnglishDailyWordProgress:' + context.value.studyDate,next); uni.$emit('readEnglishDailyWordProgressUpdate') } catch (_) {}
@@ -95,6 +103,11 @@ function checkOrNext() {
     return
   }
   if (from.value === 'worddetail') {
+    if (apiWord.value) {
+      const nextPosition=apiWordPosition.value+1
+      if (apiWordIds.value[nextPosition]) { const nextId=apiWordIds.value[nextPosition];const url='/pages/vocab/detail?item=0&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(nextId)+'&apiWordIds='+encodeURIComponent(apiWordIds.value.join(','))+'&apiWordPosition='+nextPosition;const pages=getCurrentPages();uni.navigateBack({delta:Math.min(2,pages.length-1),success:()=>setTimeout(()=>uni.navigateTo({url}),120),fail:()=>uni.redirectTo({url})});return }
+      finishWordStudyStep();return
+    }
     if (nextIndex.value >= 0) advanceWordStudy(item.value,nextIndex.value,'/pages/vocab/detail?item=' + nextIndex.value + wordStudyQuery(context.value))
     else finishWordStudyStep()
     return

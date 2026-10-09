@@ -20,7 +20,7 @@ const scrollTop = ref(0)
 const categories = computed(() => [
   {id:'reading',label:'精读',items:recentItems.value.filter(item => ['article','apiArticle','externalArticle'].includes(item.type))},
   {id:'grammar',label:'语法',items:recentItems.value.filter(item => item.type === 'grammar')},
-  {id:'word',label:'单词',items:recentItems.value.filter(item => item.type === 'word' && wordCompletion.value[words[item.index]?.word])},
+  {id:'word',label:'单词',items:recentItems.value.filter(item => (item.type === 'word' && wordCompletion.value[words[item.index]?.word]) || (item.type === 'apiWord' && wordCompletion.value[item.word]))},
   {id:'puzzle',label:'拼句',items:recentItems.value.filter(item => item.type === 'puzzle')}
 ])
 const visibleItems = computed(() => categories.value.find(category => category.id === selectedCategory.value)?.items || [])
@@ -32,7 +32,7 @@ onShow(() => { recentItems.value = loadRecentItems(); wordCompletion.value = loa
 function selectCategory(category) { selectedCategory.value = category; pageSize.value = 10; scrollTop.value = 1; setTimeout(() => { scrollTop.value = 0 }, 0) }
 function loadMore() { if (pageSize.value < visibleItems.value.length) pageSize.value += 10 }
 function subtitle(item) {
-  if (item.type === 'word') return (wordCompletion.value[words[item.index]?.word] ? '已学完 · ' : '最近浏览 · ') + item.subtitle
+  if (item.type === 'word' || item.type === 'apiWord') return (wordCompletion.value[item.type==='apiWord'?item.word:words[item.index]?.word] ? '已学完 · ' : '最近浏览 · ') + item.subtitle
   if (item.type !== 'puzzle') return item.subtitle
   const total = item.puzzleTotal || (puzzleSets[item.index]?.items.length || 0)
   return item.puzzleCompleted ? '已完成 · ' + total + ' 句' : '已完成 ' + (item.puzzleCursor || 0) + ' / ' + total + ' 句'

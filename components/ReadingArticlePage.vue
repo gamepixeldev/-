@@ -1,7 +1,7 @@
 <template>
   <StudyLayout title="文章精读" :theme-class="isExternal ? 'external-theme' : ''" :toast="toastMessage">
     <view class="page article-page">
-      <view v-if="isExternal" class="article-source-kicker">{{ series.translation }}　·　第 {{ chapterIndex + 1 }} 章</view>
+      <view v-if="isExternal" class="article-source-kicker">{{ series.translation || series.title }}　·　第 {{ article.chapterNo || chapterIndex + 1 }} 章</view>
       <view class="article-heading"><text class="eyebrow">{{ article.level }}　·　{{ article.minutes }} MIN READ</text><text class="large-title">{{ article.title }}</text><text class="article-translation">{{ article.translation }}</text></view>
       <view class="story-banner" :class="[article.theme, {'has-detail-image': article.detailImageUrl}]"><image v-if="article.detailImageUrl" class="story-cover-image" :src="article.detailImageUrl" mode="aspectFill" /><template v-else><text class="story-emoji">{{ article.icon }}</text><text class="story-banner-title">{{ article.title }}</text></template></view>
       <view class="reading-text"><view v-for="(paragraph,p) in article.paragraphs" :key="p" class="paragraph"><template v-if="showAllTranslations"><view v-for="(sentence,s) in paragraph" :key="s" class="sentence-translation-block"><text class="sentence sentence-tappable" @tap.stop="showSentenceTranslation(p,s)">{{ formatEnglish(sentence) }}</text><text v-if="article.sentenceTranslations?.[p]?.[s]" class="sentence-translation-line">{{ article.sentenceTranslations[p][s] }}</text></view></template><template v-else><text v-for="(sentence,s) in paragraph" :key="s" class="sentence sentence-tappable" @tap.stop="showSentenceTranslation(p,s)">{{ formatEnglish(sentence) }}{{ s < paragraph.length - 1 ? '\u00a0' : '' }}</text></template><text v-if="!showAllTranslations" class="paragraph-translation-toggle" :class="{active:paragraphTranslations[p]}" @tap.stop="toggleParagraphTranslation(p)">译</text><text v-if="paragraphTranslations[p]" class="translation-line paragraph-translation-reveal">{{ article.translations[p] }}</text></view></view>
@@ -20,12 +20,12 @@ import { resolveReadingContext } from '../features/reading/reading-context.js'
 import { readingVisual } from '../features/reading/reading-visual.js'
 import { loadReadingCompletion, loadRecentItems, saveReadingCompletion, saveRecentItem } from '../services/study-records.js'
 
-const props = defineProps({source:{type:String,default:'article'},item:{type:Number,default:0},chapter:{type:Number,default:0},apiArticle:{type:Object,default:null}})
+const props = defineProps({source:{type:String,default:'article'},item:{type:Number,default:0},chapter:{type:Number,default:0},apiArticle:{type:Object,default:null},apiSeries:{type:Object,default:null}})
 const context = computed(() => resolveReadingContext(props.source, props.item, props.chapter))
 const isExternal = computed(() => context.value.isExternal)
 const seriesIndex = computed(() => context.value.seriesIndex)
-const series = computed(() => context.value.series)
-const chapterIndex = computed(() => context.value.chapterIndex)
+const series = computed(() => props.apiSeries || context.value.series)
+const chapterIndex = computed(() => props.apiArticle?.chapterNo ? Number(props.apiArticle.chapterNo) - 1 : context.value.chapterIndex)
 const articleIndex = computed(() => context.value.articleIndex)
 const article = computed(() => props.apiArticle ? {
   ...props.apiArticle,
@@ -42,7 +42,7 @@ const hasSentenceTranslations = computed(() => Boolean(article.value?.sentenceTr
 let sheetTimer
 watch(() => article.value?.id, () => { paragraphTranslations.value = {}; selectedSentence.value = null; showAllTranslations.value = false; sheetClosing.value = false; clearTimeout(sheetTimer) })
 const completion = ref(loadReadingCompletion())
-const completionKey = computed(() => isExternal.value ? 'external:' + series.value.id + ':' + chapterIndex.value : 'article:' + article.value.id)
+const completionKey = computed(() => isExternal.value ? (props.apiArticle ? 'external:' + props.apiArticle.seriesId + ':' + props.apiArticle.id : 'external:' + series.value.id + ':' + chapterIndex.value) : 'article:' + article.value.id)
 const readingCompleted = computed(() => Boolean(completion.value[completionKey.value]))
 const toastMessage = ref('')
 let toastTimer
@@ -68,7 +68,7 @@ function openQuestions() { uni.navigateTo({url:'/pages/reading/questions' + cont
 function completeReading() {
   if (readingCompleted.value) return
   completion.value = saveReadingCompletion(completion.value, completionKey.value)
-  if (isExternal.value) saveRecentItem(loadRecentItems(), 'externalArticle', chapterIndex.value, article.value.title, series.value.translation + ' · 外刊阅读', {seriesIndex:seriesIndex.value,chapterIndex:chapterIndex.value})
+  if (isExternal.value) saveRecentItem(loadRecentItems(), 'externalArticle', chapterIndex.value, article.value.title, (series.value.translation || series.value.title) + ' · 外刊阅读', props.apiArticle ? {seriesIndex:seriesIndex.value,chapterIndex:chapterIndex.value,seriesId:props.apiArticle.seriesId,chapterId:props.apiArticle.id} : {seriesIndex:seriesIndex.value,chapterIndex:chapterIndex.value})
   else if (props.apiArticle) saveRecentItem(loadRecentItems(), 'apiArticle', article.value.id, article.value.title, article.value.translation + ' · 精读文章', {articleId:article.value.id})
   else saveRecentItem(loadRecentItems(), 'article', articleIndex.value, article.value.title, article.value.translation + ' · 精读文章')
   toastMessage.value = '阅读完成，已加入最近学习'

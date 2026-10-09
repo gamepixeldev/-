@@ -43,7 +43,7 @@ export function saveReadingCompletion(current, key) {
 }
 
 export function saveRecentItem(currentItems, type, index, title, subtitle, extra = {}) {
-  const key = extra.seriesIndex !== undefined ? type + ':' + extra.seriesIndex + ':' + extra.chapterIndex : type + ':' + index
+  const key = extra.chapterId !== undefined ? type + ':api:' + extra.chapterId : extra.seriesIndex !== undefined ? type + ':' + extra.seriesIndex + ':' + extra.chapterIndex : type + ':' + index
   const item = { key, type, index, title, subtitle, time: Date.now(), ...extra }
   const next = [item, ...currentItems.filter(entry => entry.key !== key)]
   try { uni.setStorageSync(keys.recent, next); uni.$emit('readEnglishRecentUpdate') } catch (_) {}

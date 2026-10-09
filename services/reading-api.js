@@ -22,6 +22,8 @@ export const readingApi = {
     return request('/reading-items' + query)
   },
   article(id) { return request('/reading-items/' + encodeURIComponent(id)) },
+  series(cursor) { return request('/series?limit=20' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')) },
+  seriesDetail(id) { return request('/series/' + encodeURIComponent(id)) },
   words(id) { return request('/reading-items/' + encodeURIComponent(id) + '/words') },
   grammar(id) { return request('/reading-items/' + encodeURIComponent(id) + '/grammar-analysis') },
   questions(id) { return request('/reading-items/' + encodeURIComponent(id) + '/questions') },

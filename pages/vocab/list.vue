@@ -50,8 +50,9 @@ const articleTitle = computed(() => apiArticle.value ? apiArticle.value.translat
 onShow(() => { favoriteIds.value = loadFavoriteWords(); wordCompletion.value = loadWordCompletion() })
 function openWord(word) {
   const index = words.findIndex(entry => entry.word === word.word)
+  if (readingId.value) { const ids=apiWords.value.map(item=>item.wordId).join(','); uni.navigateTo({url:'/pages/vocab/detail?item='+Math.max(0,index)+'&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(word.wordId)+'&apiWordIds='+encodeURIComponent(ids)+'&apiWordPosition='+apiWords.value.findIndex(item=>Number(item.wordId)===Number(word.wordId))}); return }
   if (index < 0) { uni.showToast({title:'词条暂不可用',icon:'none'}); return }
-  const query = readingId.value ? '&article=0&apiWordId=' + encodeURIComponent(word.wordId) : scope.value.isScoped ? source.value === 'external' ? '&source=external&series=' + seriesIndex.value + '&chapter=' + chapterIndex.value : '&article=' + articleIndex.value : '&readonly=1'
+  const query = scope.value.isScoped ? source.value === 'external' ? '&source=external&series=' + seriesIndex.value + '&chapter=' + chapterIndex.value : '&article=' + articleIndex.value : '&readonly=1'
   uni.navigateTo({url:'/pages/vocab/detail?item=' + index + query})
 }
 function back() { uni.navigateBack({fail:() => uni.switchTab({url:'/pages/vocab/index'})}) }
