@@ -53,7 +53,6 @@ function request(path, method = 'GET', data) {
     })
   })
 }
-
 export async function refreshStudyProgress() {
   const session = getAuthSession()
   if (!session) { clearStudyProgress(); return null }
@@ -85,6 +84,18 @@ export async function setWordFavoriteOnServer(wordId, favorite) {
   return result
 }
 
+export async function recordGrammarOnServer(lessonId) {
+  const result = await request('grammar-activity/' + encodeURIComponent(lessonId), 'POST')
+  await refreshStudyProgress()
+  return result
+}
+
+export async function savePuzzleOnServer(setId, cursorNext, reset = false) {
+  const result = await request('puzzle-progress/' + encodeURIComponent(setId), 'PUT', { cursorNext, reset })
+  await refreshStudyProgress()
+  return result
+}
+
 export async function clearRecentOnServer() {
   await request('recent-activity', 'DELETE')
   await refreshStudyProgress()
@@ -98,10 +109,6 @@ export function serverRecentItems(data = currentStudyProgress()) {
     if (row.category === 'reading') return { ...base, type: 'apiArticle', articleId: id }
     if (row.category === 'word') return { ...base, type: 'apiWord', wordId: id, word: row.title }
     if (row.category === 'grammar') return { ...base, type: 'apiGrammar', grammarId: id }
-    return { ...base, type: 'apiPuzzle', puzzleSetId: id, puzzleCursor: data?.puzzles?.[id]?.cursor || 0, puzzleCompleted: Boolean(data?.puzzles?.[id]?.completed) }
+    return { ...base, type: 'apiPuzzle', puzzleSetId: id, puzzleTotal: row.puzzleTotal || 0, puzzleCursor: data?.puzzles?.[id]?.cursor || 0, puzzleCompleted: Boolean(data?.puzzles?.[id]?.completed) }
   })
-}
-
-export function serverWordCompletion(data = currentStudyProgress()) {
-  return Object.fromEntries((data?.wordIds || []).map(id => [data?.wordNamesById?.[id], true]).filter(([name]) => name))
 }

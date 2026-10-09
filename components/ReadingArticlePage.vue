@@ -18,7 +18,6 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import StudyLayout from './StudyLayout.vue'
 import { resolveReadingContext } from '../features/reading/reading-context.js'
 import { readingVisual } from '../features/reading/reading-visual.js'
-import { loadReadingCompletion, loadRecentItems, saveReadingCompletion, saveRecentItem } from '../services/study-records.js'
 import { completeReadingOnServer, currentStudyProgress, refreshStudyProgress, requireStudyLogin } from '../services/study-progress-api.js'
 
 const props = defineProps({source:{type:String,default:'article'},item:{type:Number,default:0},chapter:{type:Number,default:0},apiArticle:{type:Object,default:null},apiSeries:{type:Object,default:null}})
@@ -43,11 +42,9 @@ const hasSentenceTranslations = computed(() => Boolean(article.value?.sentenceTr
 const copyrightNote = computed(() => String(props.apiArticle?.rightsNote || props.apiSeries?.rightsNote || '').trim())
 let sheetTimer
 watch(() => article.value?.id, () => { paragraphTranslations.value = {}; selectedSentence.value = null; showAllTranslations.value = false; sheetClosing.value = false; clearTimeout(sheetTimer) })
-const completion = ref(loadReadingCompletion())
 const serverCompletion = ref(currentStudyProgress())
 const savingCompletion = ref(false)
-const completionKey = computed(() => isExternal.value ? (props.apiArticle ? 'external:' + props.apiArticle.seriesId + ':' + props.apiArticle.id : 'external:' + series.value.id + ':' + chapterIndex.value) : 'article:' + article.value.id)
-const readingCompleted = computed(() => props.apiArticle ? Boolean(serverCompletion.value?.readingIds?.includes(Number(props.apiArticle.id))) : Boolean(completion.value[completionKey.value]))
+const readingCompleted = computed(() => Boolean(props.apiArticle && serverCompletion.value?.readingIds?.includes(Number(props.apiArticle.id))))
 const toastMessage = ref('')
 let toastTimer
 function syncServerCompletion() { serverCompletion.value = currentStudyProgress() }
@@ -76,6 +73,7 @@ function openGrammar() { uni.navigateTo({url:'/pages/reading/grammar' + contextQ
 function openQuestions() { uni.navigateTo({url:'/pages/reading/questions' + contextQuery()}) }
 async function completeReading() {
   if (readingCompleted.value || savingCompletion.value) return
+  if (!props.apiArticle) { toastMessage.value = '文章暂不可用'; return }
   if (props.apiArticle) {
     if (!requireStudyLogin(completeReading)) return
     savingCompletion.value = true
@@ -87,12 +85,5 @@ async function completeReading() {
     finally { savingCompletion.value = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastMessage.value = '' }, 2200) }
     return
   }
-  completion.value = saveReadingCompletion(completion.value, completionKey.value)
-  if (isExternal.value) saveRecentItem(loadRecentItems(), 'externalArticle', chapterIndex.value, article.value.title, (series.value.translation || series.value.title) + ' · 外刊阅读', props.apiArticle ? {seriesIndex:seriesIndex.value,chapterIndex:chapterIndex.value,seriesId:props.apiArticle.seriesId,chapterId:props.apiArticle.id} : {seriesIndex:seriesIndex.value,chapterIndex:chapterIndex.value})
-  else if (props.apiArticle) saveRecentItem(loadRecentItems(), 'apiArticle', article.value.id, article.value.title, article.value.translation + ' · 精读文章', {articleId:article.value.id})
-  else saveRecentItem(loadRecentItems(), 'article', articleIndex.value, article.value.title, article.value.translation + ' · 精读文章')
-  toastMessage.value = '阅读完成，已加入最近学习'
-  clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { toastMessage.value = '' }, 1800)
 }
 </script>

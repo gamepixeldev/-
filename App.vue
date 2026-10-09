@@ -1,6 +1,8 @@
 <script>
+	import { clearLegacyLocalProgress } from './services/legacy-progress-cleanup.js'
 	export default {
 		onLaunch: function() {
+			clearLegacyLocalProgress()
 			console.log('App Launch')
 		},
 		onShow: function() {

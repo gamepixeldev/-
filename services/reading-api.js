@@ -29,5 +29,14 @@ export const readingApi = {
   grammar(id) { return request('/reading-items/' + encodeURIComponent(id) + '/grammar-analysis') },
   questions(id) { return request('/reading-items/' + encodeURIComponent(id) + '/questions') },
   checkQuestion(id, answer) { return request('/reading-questions/' + encodeURIComponent(id) + '/check', 'POST', { answer }) },
-  word(id) { return request('/words/' + encodeURIComponent(id)) }
+  word(id) { return request('/words/' + encodeURIComponent(id)) },
+  dailyWords() { return request('/daily-words/today') },
+  grammarLessons(cursor) { return request('/grammar-lessons?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')) },
+  grammarLesson(id) { return request('/grammar-lessons/' + encodeURIComponent(id)) },
+  grammarQuestions(id) { return request('/grammar-lessons/' + encodeURIComponent(id) + '/questions') },
+  checkGrammarQuestion(id, answer) { return request('/grammar-questions/' + encodeURIComponent(id) + '/check', 'POST', {answer}) },
+  puzzleSets(cursor) { return request('/puzzle-sets?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')) },
+  puzzleSet(id) { return request('/puzzle-sets/' + encodeURIComponent(id)) },
+  checkPuzzleSentence(id, tokenIds) { return request('/puzzle-sentences/' + encodeURIComponent(id) + '/check', 'POST', {tokenIds}) },
+  puzzleHint(id) { return request('/puzzle-sentences/' + encodeURIComponent(id) + '/hint') }
 }

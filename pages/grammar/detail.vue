@@ -7,14 +7,16 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
-import { grammar, getGrammarContentSource } from '../index/learning-data.js'
+import { readingApi } from '../../services/reading-api.js'
 import { openOfficialArticle } from '../../utils/open-official-article.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
-const item = ref(0)
-const currentGrammar = computed(() => grammar[item.value] || grammar[0])
-const content = computed(() => getGrammarContentSource(currentGrammar.value))
-onLoad(options => { const requested = Number(options.item || 0); item.value = grammar[requested] ? requested : 0; ready.value = true })
-function startQuiz() { uni.navigateTo({url:'/pages/grammar/quiz?item=' + item.value}) }
+const currentGrammar = ref({title:'',summary:''})
+const content = computed(() => currentGrammar.value.contentSource || {type:'richtext',html:''})
+onLoad(async options => {
+  try { currentGrammar.value = await readingApi.grammarLesson(options.id); ready.value = true }
+  catch (error) { uni.showToast({title:error.message || '语法加载失败',icon:'none'}); uni.navigateBack() }
+})
+function startQuiz() { uni.navigateTo({url:'/pages/grammar/quiz?id=' + currentGrammar.value.id}) }
 function openOfficialSource() { openOfficialArticle(content.value) }
 </script>

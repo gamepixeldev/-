@@ -1,52 +1,53 @@
 <template>
   <StudyLayout v-if="ready" title="拼句练习" :toast="toastMessage">
-    <view class="page puzzleplay-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width: ((sentenceIndex + (answered ? 1 : 0)) / currentSet.items.length * 100) + '%'}"></view></view><text class="muted">{{ sentenceIndex + 1 }} / {{ currentSet.items.length }}</text></view><text class="question-type">{{ currentSet.title }}</text><text class="puzzle-cn">{{ puzzle.cn }}</text><text class="hint-link puzzle-hint" @tap="requestAnswerHint">需要提示？</text><view class="placed-words"><text v-if="!chosenWords.length" class="muted">点选下方单词，组成正确句子</text><view v-for="(word,i) in chosenWords" :key="i" class="word-token chosen" :class="{ 'answer-correct': checked && word === puzzle.answer.split(' ')[i], 'answer-wrong': checked && word !== puzzle.answer.split(' ')[i] }" @tap="unpick(i)">{{ word }}</view></view><view class="word-bank"><view v-for="(word,i) in bank" :key="i" class="word-token" :class="{used: usedIndexes.includes(i)}" @tap="pick(i)">{{ word }}</view></view><view v-if="checked" class="explanation" :class="{ 'feedback-wrong': !correct }"><text class="explanation-title">{{ correct ? '语序正确！' : '标红的词块位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ puzzle.answer }}</text></view><view class="bottom-action"><button class="primary-button" @tap="checkOrNext">{{ answered ? (sentenceIndex < currentSet.items.length - 1 ? '下一句' : '完成练习') : '检查答案' }}</button></view></view>
+    <view class="page puzzleplay-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width: ((sentenceIndex + (answered ? 1 : 0)) / currentSet.sentences.length * 100) + '%'}"></view></view><text class="muted">{{ sentenceIndex + 1 }} / {{ currentSet.sentences.length }}</text></view><text class="question-type">{{ currentSet.title }}</text><text class="puzzle-cn">{{ puzzle.promptCn }}</text><text class="hint-link puzzle-hint" @tap="requestAnswerHint">需要提示？</text><view class="placed-words"><text v-if="!chosenWords.length" class="muted">点选下方单词，组成正确句子</text><view v-for="(word,i) in chosenWords" :key="i" class="word-token chosen" :class="{ 'answer-correct': checked && positions[i], 'answer-wrong': checked && !positions[i] }" @tap="unpick(i)">{{ word.text }}</view></view><view class="word-bank"><view v-for="(word,i) in bank" :key="i" class="word-token" :class="{used: usedIndexes.includes(i)}" @tap="pick(i)">{{ word.text }}</view></view><view v-if="checked" class="explanation" :class="{ 'feedback-wrong': !correct }"><text class="explanation-title">{{ correct ? '语序正确！' : '标红的词块位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ chosenWords.map(word => word.text).join(' ') }}</text></view><view class="bottom-action"><button class="primary-button" @tap="checkOrNext">{{ answered ? (sentenceIndex < currentSet.sentences.length - 1 ? '下一句' : '完成练习') : '检查答案' }}</button></view></view>
   </StudyLayout>
 </template>
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
-import { puzzleSets } from '../index/learning-data.js'
-import { loadPuzzleProgress } from '../../services/study-records.js'
-import { recordPuzzleStep } from '../../features/puzzle/puzzle-session.js'
+import { readingApi } from '../../services/reading-api.js'
+import { requireStudyLogin, savePuzzleOnServer } from '../../services/study-progress-api.js'
 import { useRewardedHint } from '../../composables/useRewardedHint.js'
 defineOptions({ inheritAttrs: false })
 
 const ready = ref(false)
-const setIndex = ref(0)
+const setId = ref(0)
 const sentenceIndex = ref(0)
-const currentSet = computed(() => puzzleSets[setIndex.value] || puzzleSets[0])
-const puzzle = computed(() => currentSet.value.items[sentenceIndex.value] || currentSet.value.items[0])
+const currentSet = ref({title:'',sentences:[]})
+const puzzle = computed(() => currentSet.value.sentences[sentenceIndex.value] || {promptCn:'',tokens:[]})
 const bank = ref([])
 const chosenWords = ref([])
 const usedIndexes = ref([])
 const answered = ref(false)
 const checked = ref(false)
 const correct = ref(false)
+const positions = ref([])
 const toastMessage = ref('')
 const { request } = useRewardedHint()
 let toastTimer
 
-onLoad(options => {
-  const requestedSet = Number(options.item || 0)
-  setIndex.value = puzzleSets[requestedSet] ? requestedSet : 0
-  const saved = loadPuzzleProgress()[currentSet.value.id] || {cursor:0}
-  const requestedSentence = options.sentence === undefined ? saved.cursor : Number(options.sentence)
-  sentenceIndex.value = Math.max(0, Math.min(Number.isFinite(requestedSentence) ? requestedSentence : 0, currentSet.value.items.length - 1))
-  resetSentence()
-  ready.value = true
+onLoad(async options => {
+  setId.value = Number(options.id)
+  try {
+    currentSet.value = await readingApi.puzzleSet(setId.value)
+    const requestedSentence = Number(options.sentence || 0)
+    sentenceIndex.value = Math.max(0, Math.min(requestedSentence, currentSet.value.sentences.length - 1))
+    resetSentence(); ready.value = true
+  } catch (error) { uni.showToast({title:error.message || '拼句加载失败',icon:'none'}); uni.navigateBack() }
 })
 onUnmounted(() => clearTimeout(toastTimer))
 
 function toast(message) { toastMessage.value = message; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastMessage.value = '' }, 1800) }
 function resetSentence() {
-  bank.value = puzzle.value.answer.split(' ').sort(() => Math.random() - .5)
+  bank.value = [...puzzle.value.tokens].sort(() => Math.random() - .5)
   chosenWords.value = []
   usedIndexes.value = []
   answered.value = false
   checked.value = false
   correct.value = false
+  positions.value = []
 }
 function pick(index) {
   if (answered.value || usedIndexes.value.includes(index)) return
@@ -60,26 +61,26 @@ function unpick(position) {
   usedIndexes.value.splice(position, 1)
   checked.value = false
 }
-function recordProgress(cursor, completed) {
-  recordPuzzleStep(setIndex.value, cursor, completed)
-}
-function checkOrNext() {
+async function checkOrNext() {
   if (answered.value) {
-    if (sentenceIndex.value < currentSet.value.items.length - 1) { sentenceIndex.value++; resetSentence() }
+    if (sentenceIndex.value < currentSet.value.sentences.length - 1) { sentenceIndex.value++; resetSentence() }
     else { toast('这组练习完成'); uni.navigateBack({fail:() => uni.switchTab({url:'/pages/puzzle/index'})}) }
     return
   }
   if (chosenWords.value.length !== bank.value.length) { toast('先把所有单词拼完'); return }
-  correct.value = chosenWords.value.join(' ') === puzzle.value.answer
-  checked.value = true
-  if (!correct.value) return
-  answered.value = true
-  const nextCursor = sentenceIndex.value + 1
-  recordProgress(nextCursor, nextCursor === currentSet.value.items.length)
+  if (!requireStudyLogin(checkOrNext)) return
+  try {
+    const result = await readingApi.checkPuzzleSentence(puzzle.value.id, chosenWords.value.map(word => word.id))
+    correct.value = result.correct; positions.value = result.positions; checked.value = true
+    if (!result.correct) return
+    await savePuzzleOnServer(setId.value, sentenceIndex.value + 1)
+    answered.value = true
+  } catch (error) { toast(error.message || '进度保存失败，请重试') }
 }
-function requestAnswerHint() {
-  const sourceSet = currentSet.value.id
+async function requestAnswerHint() {
+  const sourceSet = setId.value
   const sourceIndex = sentenceIndex.value
-  request({kind:'puzzle',answer:puzzle.value.answer,isCurrent:() => currentSet.value.id === sourceSet && sentenceIndex.value === sourceIndex})
+  try { const result = await readingApi.puzzleHint(puzzle.value.id); request({kind:'puzzle',answer:result.answer,isCurrent:() => setId.value === sourceSet && sentenceIndex.value === sourceIndex}) }
+  catch (error) { toast(error.message || '提示暂不可用') }
 }
 </script>

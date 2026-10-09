@@ -16,7 +16,7 @@ const apiArticle = ref(null)
 const error = ref('')
 onLoad(options => {
   if (options.id) { articleId.value = options.id; loadArticle() }
-  else { item.value = Number(options.item || 0); ready.value = true }
+  else { error.value = '请从文章列表选择内容' }
 })
 async function loadArticle() {
   error.value = ''

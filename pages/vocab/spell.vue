@@ -2,6 +2,7 @@
   <StudyLayout v-if="ready" title="拼写练习" immersive :step="apiWord?apiWordPosition+1:spellIndex+1" :total="apiWord?apiWordIds.length:spellWords.length" :toast="toastMessage" :back-action="exitSpelling">
     <view class="page spell-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width:progressPercent + '%'}"></view></view></view><view class="spell-prompt"><text class="eyebrow">根据中文释义拼出单词</text><text class="spell-meaning">{{ currentWord.pos }}　{{ currentWord.meaning }}</text><text class="hint-link" @tap="requestAnswerHint">需要提示？</text></view><view class="card spelling-card"><view class="letter-slots"><view v-for="(letter,i) in slots" :key="i" class="letter-slot" :class="{'answer-correct':checked && letter === currentWord.word.toLowerCase()[i],'answer-wrong':checked && letter !== currentWord.word.toLowerCase()[i]}" @tap="removeLetter(i)">{{ letter || '' }}</view></view><view class="letter-bank"><button v-for="(letter,i) in letterBank" :key="i" class="letter-key" :disabled="usedLetters.includes(i) || answered" @tap="addLetter(i)">{{ letter }}</button></view><view v-if="checked" class="explanation" :class="{'feedback-wrong':!correct}"><text class="explanation-title">{{ correct ? (from === 'worddetail' ? '拼写正确，本词已学完！' : '拼写正确！') : '标红的字母位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ currentWord.word }}　{{ currentWord.meaning }}</text></view></view><view class="bottom-action"><button class="primary-button" @tap="checkOrNext">{{ actionLabel }}</button></view></view>
   </StudyLayout>
+  <StudyLayout v-else title="拼写练习"><view class="page"><view class="card word-empty"><text class="card-title">{{ loadError || '正在加载单词…' }}</text></view></view></StudyLayout>
 </template>
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
@@ -11,12 +12,12 @@ import { words } from '../index/learning-data.js'
 import { dailyWordIndexes, localDayKey } from '../../config/daily-words.js'
 import { scopedWords, nextWordIndex, studyWordIndexes, wordStudyQuery } from '../../features/vocab/word-scope.js'
 import { finishWordStudyStep, advanceWordStudy } from '../../features/vocab/word-navigation.js'
-import { loadDailyWordProgress, loadRecentItems, loadWordCompletion, saveRecentItem } from '../../services/study-records.js'
 import { useRewardedHint } from '../../composables/useRewardedHint.js'
 import { readingApi } from '../../services/reading-api.js'
 import { completeWordOnServer, requireStudyLogin } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
+const loadError = ref('')
 const item = ref(0)
 const from = ref('wordlist')
 const articleIndex = ref(-1)
@@ -60,7 +61,7 @@ const actionLabel = computed(() => {
     if (articleIndex.value >= 0) return '完成本文词汇'
     return '完成本轮学习'
   }
-  return spellIndex.value < spellWords.value.length - 1 ? '下一个单词' : from.value === 'today' ? '完成今日拼写' : '完成练习'
+  return apiWord.value && from.value === 'today' ? (apiWordPosition.value < apiWordIds.value.length - 1 ? '下一个单词' : '完成今日拼写') : spellIndex.value < spellWords.value.length - 1 ? '下一个单词' : from.value === 'today' ? '完成今日拼写' : '完成练习'
 })
 const { request } = useRewardedHint()
 let toastTimer
@@ -73,57 +74,50 @@ onLoad(options => {
   chapterIndex.value = Number(options.chapter || 0)
   dailyStudy.value = options.study === 'daily'
   studyDate.value = options.day || ''
-  if (options.apiWordId) { readingId.value=options.readingId||'';apiWordId.value=options.apiWordId;apiWordIds.value=(options.apiWordIds||'').split(',').filter(Boolean);apiWordPosition.value=Math.max(0,Number(options.apiWordPosition||0));readingApi.word(apiWordId.value).then(word=>{apiWord.value=word;spellIndex.value=apiWordPosition.value;setupSpell();ready.value=true}).catch(()=>{ready.value=true;toast('单词加载失败')});return }
-  if (from.value === 'today') spellIndex.value = Math.max(0,dailyWordIndexes(studyDate.value || localDayKey(),words.length).indexOf(item.value))
-  setupSpell(); ready.value = true
+  if (options.apiWordId) { readingId.value=options.readingId||'';apiWordId.value=options.apiWordId;apiWordIds.value=(options.apiWordIds||'').split(',').filter(Boolean);apiWordPosition.value=Math.max(0,Number(options.apiWordPosition||0));readingApi.word(apiWordId.value).then(word=>{apiWord.value=word;spellIndex.value=apiWordPosition.value;setupSpell();ready.value=true}).catch(error=>{loadError.value=error.message||'单词加载失败'});return }
+  uni.switchTab({url:'/pages/vocab/index'})
 })
 onUnmounted(() => clearTimeout(toastTimer))
 function toast(message) { toastMessage.value = message; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastMessage.value = '' },1800) }
 function setupSpell() { const answer = currentWord.value.word.toLowerCase(); slots.value = Array(answer.length).fill(''); letterBank.value = answer.split('').sort(() => Math.random() - .5); usedLetters.value = []; answered.value = false; correct.value = false; checked.value = false; attemptId.value = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) }
 function addLetter(index) { if (usedLetters.value.includes(index) || answered.value) return; const empty = slots.value.indexOf(''); if (empty < 0) return; slots.value[empty] = letterBank.value[index]; usedLetters.value.push(index); checked.value = false }
 function removeLetter(index) { if (answered.value || !slots.value[index]) return; const letter = slots.value[index]; const bankIndex = letterBank.value.findIndex((entry,i) => entry === letter && usedLetters.value.includes(i)); if (bankIndex >= 0) usedLetters.value = usedLetters.value.filter(i => i !== bankIndex); slots.value[index] = ''; checked.value = false }
-function completeWord() {
-  if (from.value !== 'worddetail') return
-  if (apiWord.value) return
-  const word = currentWord.value
-  const index = words.findIndex(entry => entry.word === word.word)
-  const completion = loadWordCompletion()
-  if (!completion[word.word]) { completion[word.word] = true; try { uni.setStorageSync('readEnglishWordCompletion',completion); uni.$emit('readEnglishWordCompletionUpdate') } catch (_) {} }
-  if (index < 0) return
-  if (dailyStudy.value && studyWordIndexes(context.value).includes(index)) {
-    const next = {...loadDailyWordProgress(context.value.studyDate),[word.word]:true}
-    try { uni.setStorageSync('readEnglishDailyWordProgress:' + context.value.studyDate,next); uni.$emit('readEnglishDailyWordProgressUpdate') } catch (_) {}
-  }
-  saveRecentItem(loadRecentItems(),'word',index,word.word,word.pos + ' ' + word.meaning)
-}
 async function checkOrNext() {
   if (savingWord.value) return
   if (!answered.value) {
     if (slots.value.includes('')) { toast('请先填完所有字母'); return }
     correct.value = slots.value.join('') === currentWord.value.word.toLowerCase()
     checked.value = true
+    if (correct.value && from.value === 'worddetail' && !requireStudyLogin(checkOrNext)) return
     if (correct.value && apiWord.value && from.value === 'worddetail') {
       if (!requireStudyLogin(checkOrNext)) return
       savingWord.value = true
       try {
-        await completeWordOnServer({wordId:Number(apiWord.value.id),sourceKind:readingId.value?'reading':'independent',readingItemId:readingId.value?Number(readingId.value):null,requestId:attemptId.value})
+        await completeWordOnServer({wordId:Number(apiWord.value.id),sourceKind:readingId.value?'reading':dailyStudy.value?'daily':'independent',readingItemId:readingId.value?Number(readingId.value):null,planDate:dailyStudy.value?studyDate.value:null,requestId:attemptId.value})
         answered.value = true
       } catch (error) { toast(error.message || '进度保存失败，请重试') }
       finally { savingWord.value = false }
     } else {
       answered.value = correct.value
-      if (correct.value) completeWord()
     }
     return
   }
   if (from.value === 'worddetail') {
     if (apiWord.value) {
       const nextPosition=apiWordPosition.value+1
-      if (apiWordIds.value[nextPosition]) { const nextId=apiWordIds.value[nextPosition];const url='/pages/vocab/detail?item=0&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(nextId)+'&apiWordIds='+encodeURIComponent(apiWordIds.value.join(','))+'&apiWordPosition='+nextPosition;const pages=getCurrentPages();uni.navigateBack({delta:Math.min(2,pages.length-1),success:()=>setTimeout(()=>uni.navigateTo({url}),120),fail:()=>uni.redirectTo({url})});return }
+      if (apiWordIds.value[nextPosition]) { const nextId=apiWordIds.value[nextPosition];const url='/pages/vocab/detail?item=0&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(nextId)+'&apiWordIds='+encodeURIComponent(apiWordIds.value.join(','))+'&apiWordPosition='+nextPosition+(dailyStudy.value?'&study=daily&day='+studyDate.value:'');const pages=getCurrentPages();uni.navigateBack({delta:Math.min(2,pages.length-1),success:()=>setTimeout(()=>uni.navigateTo({url}),120),fail:()=>uni.redirectTo({url})});return }
       finishWordStudyStep();return
     }
     if (nextIndex.value >= 0) advanceWordStudy(item.value,nextIndex.value,'/pages/vocab/detail?item=' + nextIndex.value + wordStudyQuery(context.value))
     else finishWordStudyStep()
+    return
+  }
+  if (apiWord.value && from.value === 'today') {
+    const nextPosition = apiWordPosition.value + 1
+    if (nextPosition < apiWordIds.value.length) {
+      try { apiWord.value = await readingApi.word(apiWordIds.value[nextPosition]); apiWordPosition.value = nextPosition; setupSpell() }
+      catch (error) { toast(error.message || '下一个单词加载失败') }
+    } else { toast('拼写练习完成'); uni.navigateBack({fail:() => uni.switchTab({url:'/pages/vocab/index'})}) }
     return
   }
   if (spellIndex.value < spellWords.value.length - 1) { spellIndex.value++; setupSpell(); return }

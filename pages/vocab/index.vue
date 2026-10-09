@@ -8,15 +8,15 @@
 					<view><text class="today-label">TODAY'S WORDS</text><text class="today-title">今日单词</text></view>
 					<text class="today-date">{{ todayDateLabel }}</text>
 				</view>
-				<view class="today-progress-row"><text>已完成 {{ completedCount }} / {{ todayIndexes.length }}</text>
+				<view class="today-progress-row"><text>已完成 {{ completedCount }} / {{ todayWords.length }}</text>
 				</view>
 				<view class="progress-track">
 					<view class="progress-fill" :style="{width: progressPercent + '%'}"></view>
 				</view>
-				<view class="today-preview"><text v-for="index in todayIndexes" :key="index" class="today-chip"
-						:class="{'today-chip-done':isTodayWordDone(index)}">{{ words[index].word }}<text
-							v-if="isTodayWordDone(index)"> ✓</text></text></view><button class="primary-button"
-					@tap="openTodayWord">{{ completedCount === todayIndexes.length ? '再学一遍今日单词' : completedCount ? '继续今日学习' : '开始今日学习' }}</button><text
+				<view class="today-preview"><text v-for="word in todayWords" :key="word.id" class="today-chip"
+						:class="{'today-chip-done':isTodayWordDone(word)}">{{ word.headword }}<text
+							v-if="isTodayWordDone(word)"> ✓</text></text></view><button class="primary-button"
+					@tap="openTodayWord">{{ completedCount === todayWords.length && todayWords.length ? '再学一遍今日单词' : completedCount ? '继续今日学习' : '开始今日学习' }}</button><text
 					class="today-spell-link" @tap="beginTodaySpelling">直接拼写　›</text>
 			</view>
 			<view class="card favorite-entry" @tap="openFavorites"><text class="shortcut-symbol shortcut-star">★</text>
@@ -27,9 +27,9 @@
 			<view class="section-head"><text class="section-title">最近学习</text></view>
 			<view v-if="recentWords.length" class="word-list">
 				<view v-for="item in recentWords" :key="item.key" class="card word-row"
-					@tap="openWord(item.index,true)">
-					<view><text class="word-main">{{ words[item.index].word }}</text><text
-							class="word-sub">{{ words[item.index].pos }}　{{ words[item.index].meaning }}</text></view>
+					@tap="openWord({id:item.wordId},true)">
+					<view><text class="word-main">{{ item.word }}</text><text
+							class="word-sub">{{ item.subtitle }}</text></view>
 					<text class="chevron">›</text>
 				</view>
 			</view>
@@ -39,83 +39,50 @@
 	</StudyLayout>
 </template>
 <script setup>
-	import {
-		computed,
-		onMounted,
-		onUnmounted,
-		ref
-	} from 'vue'
-	import {
-		onShow
-	} from '@dcloudio/uni-app'
+	import { computed, ref } from 'vue'
+	import { onShow } from '@dcloudio/uni-app'
 	import StudyLayout from '../../components/StudyLayout.vue'
-	import {
-		words
-	} from '../index/learning-data.js'
-	import {
-		dailyWordIndexes,
-		localDayKey
-	} from '../../config/daily-words.js'
-	import {
-		loadDailyWordProgress,
-		loadFavoriteWords,
-		loadRecentItems,
-		loadWordCompletion
-	} from '../../services/study-records.js'
+	import { localDayKey } from '../../config/daily-words.js'
+	import { readingApi } from '../../services/reading-api.js'
+	import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, serverRecentItems } from '../../services/study-progress-api.js'
 
 	const todayKey = ref(localDayKey())
-	const dailyProgress = ref(loadDailyWordProgress(todayKey.value))
-	const favoriteIds = ref(loadFavoriteWords())
-	const recentItems = ref(loadRecentItems())
-	const wordCompletion = ref(loadWordCompletion())
-	const todayIndexes = computed(() => dailyWordIndexes(todayKey.value, words.length))
+	const todayWords = ref([])
+	const progress = ref(currentStudyProgress())
+	const recentItems = ref(serverRecentItems())
 	const todayDateLabel = computed(() => {
 		const [, month, day] = todayKey.value.split('-');
 		return `${Number(month)}月${Number(day)}日`
 	})
-	const completedCount = computed(() => todayIndexes.value.filter(index => dailyProgress.value[words[index].word])
-		.length)
-	const progressPercent = computed(() => todayIndexes.value.length ? completedCount.value / todayIndexes.value.length *
-		100 : 0)
-	const favorites = computed(() => words.filter(word => favoriteIds.value.includes(word.word)))
-	const recentWords = computed(() => recentItems.value.filter(item => item.type === 'word' && words[item.index] &&
-		wordCompletion.value[words[item.index].word]).slice(0, 5))
-	let refreshTimer
+	const completedCount = computed(() => todayWords.value.filter(isTodayWordDone).length)
+	const progressPercent = computed(() => todayWords.value.length ? completedCount.value / todayWords.value.length * 100 : 0)
+	const favorites = computed(() => progress.value?.favoriteWordIds || [])
+	const recentWords = computed(() => recentItems.value.filter(item => item.type === 'apiWord').slice(0, 5))
 
-	function refresh() {
-		todayKey.value = localDayKey();
-		dailyProgress.value = loadDailyWordProgress(todayKey.value);
-		favoriteIds.value = loadFavoriteWords();
-		recentItems.value = loadRecentItems();
-		wordCompletion.value = loadWordCompletion()
-	}
-	onShow(refresh)
-	onMounted(() => {
-		refreshTimer = setInterval(refresh, 60000)
+	onShow(async () => {
+		todayKey.value = localDayKey()
+		try { const result = await readingApi.dailyWords(); todayKey.value = result.date; todayWords.value = result.items || [] }
+		catch (error) { todayWords.value = []; uni.showToast({title:error.message || '今日单词加载失败',icon:'none'}) }
+		refreshStudyProgress().then(data => { progress.value = data; recentItems.value = serverRecentItems(data) }).catch(() => {})
 	})
-	onUnmounted(() => clearInterval(refreshTimer))
 
-	function isTodayWordDone(index) {
-		return Boolean(dailyProgress.value[words[index].word])
-	}
+	function isTodayWordDone(word) { return Boolean(progress.value?.dailyWordIdsByDate?.[todayKey.value]?.includes(Number(word.id))) }
 
-	function openWord(index, readOnly = false) {
-		uni.navigateTo({
-			url: '/pages/vocab/detail?item=' + index + (readOnly ? '&readonly=1' : '&study=daily&day=' + todayKey
-				.value)
-		})
+	function openWord(word, readOnly = false, position = 0) {
+		const ids = todayWords.value.map(item => item.id).join(',')
+		uni.navigateTo({ url: '/pages/vocab/detail?item=0&apiWordId=' + word.id + (readOnly ? '&readonly=1' : '&study=daily&day=' + todayKey.value + '&apiWordIds=' + ids + '&apiWordPosition=' + position) })
 	}
 
 	function openTodayWord() {
-		const index = todayIndexes.value.find(index => !isTodayWordDone(index)) ?? todayIndexes.value[0];
-		if (index !== undefined) openWord(index)
+		if (!requireStudyLogin(openTodayWord)) return
+		const position = Math.max(0, todayWords.value.findIndex(word => !isTodayWordDone(word)))
+		const word = todayWords.value[position]
+		if (word) openWord(word, false, position)
 	}
 
 	function beginTodaySpelling() {
-		const index = todayIndexes.value[0];
-		if (index !== undefined) uni.navigateTo({
-			url: '/pages/vocab/spell?from=today&study=daily&day=' + todayKey.value + '&item=' + index
-		})
+		const first = todayWords.value[0]
+		if (first) uni.navigateTo({ url: '/pages/vocab/spell?from=today&day=' + todayKey.value + '&apiWordId=' + first.id + '&apiWordIds=' + todayWords.value.map(word => word.id).join(',') + '&apiWordPosition=0' })
 	}
 
 	function openFavorites() {
