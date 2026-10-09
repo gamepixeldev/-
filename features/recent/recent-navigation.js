@@ -15,8 +15,10 @@ export function openRecentItem(item) {
     word:'/pages/vocab/detail?item=' + item.index + '&readonly=1',
     grammar:'/pages/grammar/detail?item=' + item.index
   }
+  if (item.type === 'apiGrammar') { uni.switchTab({url:'/pages/grammar/index'}); return }
+  if (item.type === 'apiPuzzle') { uni.switchTab({url:'/pages/puzzle/index'}); return }
   if (paths[item.type]) uni.navigateTo({url:paths[item.type]})
 }
 
-export function recentIcon(type) { return ({article:'▤',apiArticle:'▤',externalArticle:'▤',word:'Aa',apiWord:'Aa',grammar:'文',puzzle:'拼'})[type] || '•' }
-export function recentTone(type) { return ({article:'blue',apiArticle:'blue',word:'mint',apiWord:'mint',grammar:'lilac',puzzle:'gold'})[type] || 'blue' }
+export function recentIcon(type) { return ({article:'▤',apiArticle:'▤',externalArticle:'▤',word:'Aa',apiWord:'Aa',grammar:'文',apiGrammar:'文',puzzle:'拼',apiPuzzle:'拼'})[type] || '•' }
+export function recentTone(type) { return ({article:'blue',apiArticle:'blue',word:'mint',apiWord:'mint',grammar:'lilac',apiGrammar:'lilac',puzzle:'gold',apiPuzzle:'gold'})[type] || 'blue' }

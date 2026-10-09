@@ -12,19 +12,17 @@
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
-import { words } from './learning-data.js'
-import { loadRecentItems, loadWordCompletion } from '../../services/study-records.js'
+import { refreshStudyProgress, serverRecentItems } from '../../services/study-progress-api.js'
 import { openRecentItem, recentIcon, recentTone } from '../../features/recent/recent-navigation.js'
 import { readingApi } from '../../services/reading-api.js'
 import { readingVisual } from '../../features/reading/reading-visual.js'
 import { getCurrentUser } from '../../services/auth.js'
 
-const recentItems = ref(loadRecentItems())
-const wordCompletion = ref(loadWordCompletion())
+const recentItems = ref(serverRecentItems())
 const featuredArticle = ref(null)
 const currentUser = ref(getCurrentUser())
-const homeRecentItems = computed(() => recentItems.value.filter(item => item.type !== 'word' || wordCompletion.value[words[item.index]?.word]))
-onShow(() => { currentUser.value = getCurrentUser(); recentItems.value = loadRecentItems(); wordCompletion.value = loadWordCompletion(); readingApi.articles().then(result => { featuredArticle.value = result.items?.[0] || null }).catch(() => { featuredArticle.value = null }) })
+const homeRecentItems = computed(() => recentItems.value)
+onShow(() => { currentUser.value = getCurrentUser(); recentItems.value = serverRecentItems(); if (currentUser.value) refreshStudyProgress().then(data => { recentItems.value = serverRecentItems(data) }).catch(() => {}); readingApi.articles().then(result => { featuredArticle.value = result.items?.[0] || null }).catch(() => { featuredArticle.value = null }) })
 const tabPaths = new Set(['/pages/reading/index','/pages/grammar/index','/pages/vocab/index','/pages/puzzle/index'])
 function go(url) { if (tabPaths.has(url)) uni.switchTab({url}); else uni.navigateTo({url}) }
 </script>

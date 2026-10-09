@@ -9,8 +9,8 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { articles, externalSeries, words } from '../index/learning-data.js'
 import { scopedWords } from '../../features/vocab/word-scope.js'
-import { loadFavoriteWords, loadWordCompletion } from '../../services/study-records.js'
 import { readingApi } from '../../services/reading-api.js'
+import { currentStudyProgress, refreshStudyProgress, serverWordCompletion } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
 const articleIndex = ref(-1)
@@ -43,14 +43,24 @@ async function loadWords() {
 }
 const scope = computed(() => scopedWords(source.value,articleIndex.value,seriesIndex.value,chapterIndex.value))
 const isScoped = computed(() => Boolean(readingId.value) || scope.value.isScoped)
-const favoriteIds = ref(loadFavoriteWords())
-const wordCompletion = ref(loadWordCompletion())
-const visibleWords = computed(() => readingId.value ? apiWords.value : scope.value.isScoped ? scope.value.words : words.filter(word => favoriteIds.value.includes(word.word)))
+const favoriteIds = ref((currentStudyProgress()?.favoriteWordIds || []).map(id => currentStudyProgress()?.wordNamesById?.[id]).filter(Boolean))
+const wordCompletion = ref(serverWordCompletion())
+const favoriteApiWords = ref([])
+const visibleWords = computed(() => readingId.value ? apiWords.value : scope.value.isScoped ? scope.value.words : favoriteApiWords.value)
 const articleTitle = computed(() => apiArticle.value ? apiArticle.value.translation : source.value === 'external' ? (externalSeries[seriesIndex.value] || externalSeries[0]).translation : (articles[articleIndex.value] || articles[0]).translation)
-onShow(() => { favoriteIds.value = loadFavoriteWords(); wordCompletion.value = loadWordCompletion() })
+onShow(() => {
+  const sync = data => {
+    favoriteIds.value = (data?.favoriteWordIds || []).map(id => data?.wordNamesById?.[id]).filter(Boolean)
+    wordCompletion.value = serverWordCompletion(data)
+    favoriteApiWords.value = (data?.favoriteWordIds || []).map(id => data?.wordSummariesById?.[id]).filter(Boolean).map(word => ({...word,wordId:word.id,word:word.headword,pos:word.partOfSpeech}))
+  }
+  sync(currentStudyProgress())
+  refreshStudyProgress().then(sync).catch(() => {})
+})
 function openWord(word) {
   const index = words.findIndex(entry => entry.word === word.word)
   if (readingId.value) { const ids=apiWords.value.map(item=>item.wordId).join(','); uni.navigateTo({url:'/pages/vocab/detail?item='+Math.max(0,index)+'&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(word.wordId)+'&apiWordIds='+encodeURIComponent(ids)+'&apiWordPosition='+apiWords.value.findIndex(item=>Number(item.wordId)===Number(word.wordId))}); return }
+  if (word.wordId) { uni.navigateTo({url:'/pages/vocab/detail?item=0&apiWordId='+encodeURIComponent(word.wordId)+'&readonly=1'}); return }
   if (index < 0) { uni.showToast({title:'词条暂不可用',icon:'none'}); return }
   const query = scope.value.isScoped ? source.value === 'external' ? '&source=external&series=' + seriesIndex.value + '&chapter=' + chapterIndex.value : '&article=' + articleIndex.value : '&readonly=1'
   uni.navigateTo({url:'/pages/vocab/detail?item=' + index + query})

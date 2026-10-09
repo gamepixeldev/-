@@ -15,6 +15,7 @@ import { scopedWords, studyWordIndexes, wordStudyQuery } from '../../features/vo
 import { loadDailyWordProgress, loadFavoriteWords, loadWordCompletion } from '../../services/study-records.js'
 import { openOfficialArticle } from '../../utils/open-official-article.js'
 import { readingApi } from '../../services/reading-api.js'
+import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, serverWordCompletion, setWordFavoriteOnServer } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
 const item = ref(0)
@@ -48,17 +49,28 @@ const context = computed(() => ({dailyStudy:dailyStudy.value,studyDate:studyDate
 const studyIndexes = computed(() => studyWordIndexes(context.value))
 const position = computed(() => studyIndexes.value.indexOf(item.value))
 const favoriteIds = ref(loadFavoriteWords())
+const favoriteApiIds = ref(currentStudyProgress()?.favoriteWordIds || [])
+const learnedApiIds = ref(currentStudyProgress()?.wordIds || [])
 const completion = ref(loadWordCompletion())
 const todayProgress = ref(loadDailyWordProgress(studyDate.value || localDayKey()))
-const isFavorite = computed(() => favoriteIds.value.includes(currentWord.value.word))
-const isLearned = computed(() => Boolean(completion.value[currentWord.value.word]))
+const isFavorite = computed(() => apiWord.value ? favoriteApiIds.value.includes(Number(apiWord.value.id)) : favoriteIds.value.includes(currentWord.value.word))
+const isLearned = computed(() => apiWord.value ? learnedApiIds.value.includes(Number(apiWord.value.id)) : Boolean(completion.value[currentWord.value.word]))
 const isTodayDone = computed(() => Boolean(todayProgress.value[currentWord.value.word]))
 const scrollTop = ref(0)
-onShow(() => { favoriteIds.value = loadFavoriteWords(); completion.value = loadWordCompletion(); todayProgress.value = loadDailyWordProgress(studyDate.value || localDayKey()) })
+onShow(() => { favoriteIds.value = loadFavoriteWords(); completion.value = loadWordCompletion(); todayProgress.value = loadDailyWordProgress(studyDate.value || localDayKey()); refreshStudyProgress().then(data => { favoriteApiIds.value = data?.favoriteWordIds || []; learnedApiIds.value = data?.wordIds || []; completion.value = serverWordCompletion(data) }).catch(() => {}) })
 function syncNextWord({from,to}) { if (item.value !== from || readOnly.value) return; item.value = to; apiWord.value = null; scrollTop.value = 1; nextTick(() => { scrollTop.value = 0 }) }
 onMounted(() => uni.$on('readEnglishAdvanceWord',syncNextWord))
 onUnmounted(() => uni.$off('readEnglishAdvanceWord',syncNextWord))
-function toggleFavorite() {
+async function toggleFavorite() {
+  if (apiWord.value) {
+    if (!requireStudyLogin(toggleFavorite)) return
+    try {
+      const next = !isFavorite.value
+      await setWordFavoriteOnServer(apiWord.value.id, next)
+      favoriteApiIds.value = currentStudyProgress()?.favoriteWordIds || []
+    } catch (error) { uni.showToast({title:error.message || '收藏失败',icon:'none'}) }
+    return
+  }
   favoriteIds.value = isFavorite.value ? favoriteIds.value.filter(id => id !== currentWord.value.word) : [...favoriteIds.value,currentWord.value.word]
   try { uni.setStorageSync('readEnglishWordFavorites',favoriteIds.value); uni.$emit('readEnglishWordFavoritesUpdate') } catch (_) {}
 }

@@ -14,6 +14,7 @@ import { finishWordStudyStep, advanceWordStudy } from '../../features/vocab/word
 import { loadDailyWordProgress, loadRecentItems, loadWordCompletion, saveRecentItem } from '../../services/study-records.js'
 import { useRewardedHint } from '../../composables/useRewardedHint.js'
 import { readingApi } from '../../services/reading-api.js'
+import { completeWordOnServer, requireStudyLogin } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
 const item = ref(0)
@@ -45,6 +46,8 @@ const answered = ref(false)
 const checked = ref(false)
 const correct = ref(false)
 const toastMessage = ref('')
+const savingWord = ref(false)
+const attemptId = ref('')
 const progressPercent = computed(() => apiWord.value ? (apiWordPosition.value + (answered.value && correct.value ? 1 : 0)) / Math.max(apiWordIds.value.length,1) * 100 : spellWords.value.length ? (spellIndex.value + (answered.value && correct.value ? 1 : 0)) / spellWords.value.length * 100 : 0)
 const nextIndex = computed(() => nextWordIndex(item.value,context.value))
 const actionLabel = computed(() => {
@@ -76,16 +79,16 @@ onLoad(options => {
 })
 onUnmounted(() => clearTimeout(toastTimer))
 function toast(message) { toastMessage.value = message; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastMessage.value = '' },1800) }
-function setupSpell() { const answer = currentWord.value.word.toLowerCase(); slots.value = Array(answer.length).fill(''); letterBank.value = answer.split('').sort(() => Math.random() - .5); usedLetters.value = []; answered.value = false; correct.value = false; checked.value = false }
+function setupSpell() { const answer = currentWord.value.word.toLowerCase(); slots.value = Array(answer.length).fill(''); letterBank.value = answer.split('').sort(() => Math.random() - .5); usedLetters.value = []; answered.value = false; correct.value = false; checked.value = false; attemptId.value = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) }
 function addLetter(index) { if (usedLetters.value.includes(index) || answered.value) return; const empty = slots.value.indexOf(''); if (empty < 0) return; slots.value[empty] = letterBank.value[index]; usedLetters.value.push(index); checked.value = false }
 function removeLetter(index) { if (answered.value || !slots.value[index]) return; const letter = slots.value[index]; const bankIndex = letterBank.value.findIndex((entry,i) => entry === letter && usedLetters.value.includes(i)); if (bankIndex >= 0) usedLetters.value = usedLetters.value.filter(i => i !== bankIndex); slots.value[index] = ''; checked.value = false }
 function completeWord() {
   if (from.value !== 'worddetail') return
+  if (apiWord.value) return
   const word = currentWord.value
   const index = words.findIndex(entry => entry.word === word.word)
   const completion = loadWordCompletion()
   if (!completion[word.word]) { completion[word.word] = true; try { uni.setStorageSync('readEnglishWordCompletion',completion); uni.$emit('readEnglishWordCompletionUpdate') } catch (_) {} }
-  if (apiWord.value) { saveRecentItem(loadRecentItems(),'apiWord',apiWord.value.id,word.word,word.pos+' '+word.meaning,{wordId:apiWord.value.id,word:word.word,partOfSpeech:word.pos,meaning:word.meaning});return }
   if (index < 0) return
   if (dailyStudy.value && studyWordIndexes(context.value).includes(index)) {
     const next = {...loadDailyWordProgress(context.value.studyDate),[word.word]:true}
@@ -93,13 +96,24 @@ function completeWord() {
   }
   saveRecentItem(loadRecentItems(),'word',index,word.word,word.pos + ' ' + word.meaning)
 }
-function checkOrNext() {
+async function checkOrNext() {
+  if (savingWord.value) return
   if (!answered.value) {
     if (slots.value.includes('')) { toast('请先填完所有字母'); return }
     correct.value = slots.value.join('') === currentWord.value.word.toLowerCase()
     checked.value = true
-    answered.value = correct.value
-    if (correct.value) completeWord()
+    if (correct.value && apiWord.value && from.value === 'worddetail') {
+      if (!requireStudyLogin(checkOrNext)) return
+      savingWord.value = true
+      try {
+        await completeWordOnServer({wordId:Number(apiWord.value.id),sourceKind:readingId.value?'reading':'independent',readingItemId:readingId.value?Number(readingId.value):null,requestId:attemptId.value})
+        answered.value = true
+      } catch (error) { toast(error.message || '进度保存失败，请重试') }
+      finally { savingWord.value = false }
+    } else {
+      answered.value = correct.value
+      if (correct.value) completeWord()
+    }
     return
   }
   if (from.value === 'worddetail') {

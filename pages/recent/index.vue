@@ -8,27 +8,33 @@ import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { words, puzzleSets } from '../index/learning-data.js'
-import { loadRecentItems, loadWordCompletion } from '../../services/study-records.js'
+import { clearRecentOnServer, currentStudyProgress, refreshStudyProgress, serverRecentItems, serverWordCompletion } from '../../services/study-progress-api.js'
+import { getAuthSession } from '../../services/auth.js'
 import { openRecentItem, recentIcon, recentTone } from '../../features/recent/recent-navigation.js'
 import { startPuzzleSession } from '../../features/puzzle/puzzle-session.js'
 
-const recentItems = ref(loadRecentItems())
-const wordCompletion = ref(loadWordCompletion())
+const recentItems = ref(serverRecentItems())
+const wordCompletion = ref(serverWordCompletion())
 const selectedCategory = ref('reading')
 const pageSize = ref(10)
 const scrollTop = ref(0)
 const categories = computed(() => [
   {id:'reading',label:'精读',items:recentItems.value.filter(item => ['article','apiArticle','externalArticle'].includes(item.type))},
-  {id:'grammar',label:'语法',items:recentItems.value.filter(item => item.type === 'grammar')},
+  {id:'grammar',label:'语法',items:recentItems.value.filter(item => ['grammar','apiGrammar'].includes(item.type))},
   {id:'word',label:'单词',items:recentItems.value.filter(item => (item.type === 'word' && wordCompletion.value[words[item.index]?.word]) || (item.type === 'apiWord' && wordCompletion.value[item.word]))},
-  {id:'puzzle',label:'拼句',items:recentItems.value.filter(item => item.type === 'puzzle')}
+  {id:'puzzle',label:'拼句',items:recentItems.value.filter(item => ['puzzle','apiPuzzle'].includes(item.type))}
 ])
 const visibleItems = computed(() => categories.value.find(category => category.id === selectedCategory.value)?.items || [])
 const pagedItems = computed(() => visibleItems.value.slice(0,pageSize.value))
 const categoryLabel = computed(() => categories.value.find(category => category.id === selectedCategory.value)?.label || '学习')
 const emptyTitle = computed(() => ({reading:'还没有精读记录',grammar:'还没有语法学习记录',word:'还没有单词学习记录',puzzle:'还没有拼句进度'})[selectedCategory.value])
 
-onShow(() => { recentItems.value = loadRecentItems(); wordCompletion.value = loadWordCompletion() })
+onShow(() => {
+  recentItems.value = serverRecentItems()
+  wordCompletion.value = serverWordCompletion()
+  if (!getAuthSession()) return
+  refreshStudyProgress().then(data => { recentItems.value = serverRecentItems(data); wordCompletion.value = serverWordCompletion(data) }).catch(error => uni.showToast({title:error.message || '记录加载失败',icon:'none'}))
+})
 function selectCategory(category) { selectedCategory.value = category; pageSize.value = 10; scrollTop.value = 1; setTimeout(() => { scrollTop.value = 0 }, 0) }
 function loadMore() { if (pageSize.value < visibleItems.value.length) pageSize.value += 10 }
 function subtitle(item) {
@@ -39,6 +45,10 @@ function subtitle(item) {
 }
 function progressPercent(item) { const total = item.puzzleTotal || (puzzleSets[item.index]?.items.length || 1); return Math.max(0,Math.min(100,item.puzzleCompleted ? 100 : (item.puzzleCursor || 0) / total * 100)) }
 function restartPuzzle(index) { startPuzzleSession(index,true) }
-function clearRecent() { recentItems.value = []; try { uni.removeStorageSync('readEnglishRecent'); uni.$emit('readEnglishRecentUpdate') } catch (_) {} }
+async function clearRecent() {
+  if (!getAuthSession()) return
+  try { await clearRecentOnServer(); recentItems.value = serverRecentItems(currentStudyProgress()) }
+  catch (error) { uni.showToast({title:error.message || '清空失败',icon:'none'}) }
+}
 function browseCategory() { const route = ({reading:'/pages/reading/index',grammar:'/pages/grammar/index',word:'/pages/vocab/index',puzzle:'/pages/puzzle/index'})[selectedCategory.value]; uni.switchTab({url:route}) }
 </script>

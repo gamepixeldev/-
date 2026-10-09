@@ -29,22 +29,26 @@ import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { displayUserName, getCurrentUser, logout, refreshCurrentUser } from '../../services/auth.js'
-import { loadFavoriteWords, loadRecentItems } from '../../services/study-records.js'
+import { clearStudyProgress } from '../../services/study-progress-api.js'
+import { currentStudyProgress, refreshStudyProgress, serverRecentItems } from '../../services/study-progress-api.js'
 
 const user = ref(getCurrentUser())
 const recentCount = ref(0)
 const favoriteCount = ref(0)
 onShow(() => {
   user.value = getCurrentUser()
-  recentCount.value = loadRecentItems().length
-  favoriteCount.value = loadFavoriteWords().length
-  if (user.value) refreshCurrentUser().then((current) => { user.value = current }).catch(() => {})
+  recentCount.value = serverRecentItems().length
+  favoriteCount.value = currentStudyProgress()?.favoriteWordIds?.length || 0
+  if (user.value) {
+    refreshCurrentUser().then((current) => { user.value = current }).catch(() => {})
+    refreshStudyProgress().then(data => { recentCount.value = data?.recent?.length || 0; favoriteCount.value = data?.favoriteWordIds?.length || 0 }).catch(() => {})
+  }
 })
 function go(url) { uni.navigateTo({ url }) }
 function openLogin() { if (!user.value) go('/pages/account/login') }
 function confirmLogout() {
   uni.showModal({ title: '退出登录', content: '确定退出当前账号吗？', success(result) {
-    if (result.confirm) logout().finally(() => { user.value = null })
+    if (result.confirm) logout().finally(() => { clearStudyProgress(); user.value = null })
   } })
 }
 </script>
