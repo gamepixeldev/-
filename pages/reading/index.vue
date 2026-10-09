@@ -20,11 +20,11 @@ import { onLoad } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { readingApi } from '../../services/reading-api.js'
 import { readingVisual } from '../../features/reading/reading-visual.js'
-import { readingLevels } from '../../config/reading-levels.js'
 
 const shelf = ref('easy')
 const filter = ref('全部')
-const filterOptions = ['全部', ...readingLevels]
+const readingLevels = ref([])
+const filterOptions = computed(() => ['全部', ...readingLevels.value])
 const apiArticles = ref([])
 const apiSeries = ref([])
 const nextCursor = ref(null)
@@ -36,7 +36,15 @@ const seriesError = ref('')
 const filteredArticles = computed(() => apiArticles.value)
 let requestVersion = 0
 
-onLoad(() => reload())
+onLoad(async () => {
+  try {
+    const result = await readingApi.levels()
+    readingLevels.value = (result.items || []).map(item => item.value)
+  } catch (error) {
+    loadError.value = error.message
+  }
+  reload()
+})
 function reload() { requestVersion++; apiArticles.value = []; nextCursor.value = null; loadError.value = ''; loading.value = false; loadMore(true) }
 function setFilter(option) { if (filter.value === option) return; filter.value = option; reload() }
 async function loadSeries(reset = false) {

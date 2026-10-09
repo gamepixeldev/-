@@ -17,6 +17,7 @@ function request(path, method = 'GET', data) {
 }
 
 export const readingApi = {
+  levels() { return request('/reading-levels') },
   articles(cursor, level = '') {
     const query = '?kind=article&limit=20' + (level ? '&level=' + encodeURIComponent(level) : '') + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')
     return request('/reading-items' + query)
