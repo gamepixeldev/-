@@ -126,6 +126,7 @@ page{height:100%;background:#f4f7fc;color:#303d53;font-family:-apple-system,Blin
 .word-detail-page .pronunciation{font-size:24rpx}
 .word-detail-page .word-badges{flex-wrap:wrap}
 .word-detail-page .meaning{margin-top:3rpx;font-size:28rpx;line-height:1.45}
+.word-senses{display:grid;gap:12rpx;margin-top:6rpx}.word-sense{display:flex;align-items:flex-start;gap:12rpx}.sense-pos{flex:none;min-width:56rpx;padding:5rpx 10rpx;border-radius:10rpx;background:#e8f0fc;color:#52739e;font-size:21rpx;text-align:center}.word-sense .meaning{margin-top:2rpx;flex:1}
 .word-detail-content{display:block;padding:0 4rpx;color:#4e5e73;font-size:25rpx;line-height:1.85;overflow-wrap:anywhere}
 .word-detail-content h2,.word-detail-content h3{display:block;margin:30rpx 0 15rpx;padding:0 0 10rpx;border-bottom:1rpx solid #dfe6ef;color:#304766;font-size:29rpx;font-weight:700;line-height:1.45}
 .word-detail-content h2:first-child,.word-detail-content h3:first-child{margin-top:8rpx}
