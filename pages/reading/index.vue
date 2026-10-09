@@ -3,7 +3,7 @@
     <view class="page reading-page">
       <view class="tabs"><view class="design-tab" :class="{on:shelf === 'easy'}" @tap="shelf='easy'">轻松阅读</view><view class="design-tab" :class="{on:shelf === 'mag'}" @tap="shelf='mag'">外刊</view></view>
       <view v-if="shelf === 'easy'">
-        <view class="filters"><text v-for="option in ['全部','初级','高级']" :key="option" class="filter" :class="{on:filter === option}" @tap="setFilter(option)">{{ option }}</text></view>
+        <view class="filters"><text v-for="option in filterOptions" :key="option" class="filter" :class="{on:filter === option}" @tap="setFilter(option)">{{ option }}</text></view>
         <view v-if="loading && !apiArticles.length" class="card word-empty"><text class="card-title">正在加载文章…</text></view>
         <view v-else-if="loadError && !apiArticles.length" class="card word-empty"><text class="card-title">文章加载失败</text><text class="card-sub">{{ loadError }}</text><text class="inline-link" @tap="reload">重试　›</text></view>
         <view v-else-if="!filteredArticles.length" class="card word-empty"><text class="card-title">暂无文章</text></view>
@@ -20,9 +20,11 @@ import { onLoad } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { readingApi } from '../../services/reading-api.js'
 import { readingVisual } from '../../features/reading/reading-visual.js'
+import { readingLevels } from '../../config/reading-levels.js'
 
 const shelf = ref('easy')
 const filter = ref('全部')
+const filterOptions = ['全部', ...readingLevels]
 const apiArticles = ref([])
 const apiSeries = ref([])
 const nextCursor = ref(null)
