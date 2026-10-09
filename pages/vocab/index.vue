@@ -75,6 +75,7 @@
 
 	function openTodayWord() {
 		if (!requireStudyLogin(openTodayWord)) return
+		progress.value = currentStudyProgress() || progress.value
 		const position = Math.max(0, todayWords.value.findIndex(word => !isTodayWordDone(word)))
 		const word = todayWords.value[position]
 		if (word) openWord(word, false, position)

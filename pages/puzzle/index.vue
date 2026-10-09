@@ -48,6 +48,7 @@ function loadMore() { if (pageSize.value < visiblePuzzleSets.value.length) pageS
 async function startPuzzle(set, fromStart = false) {
   if (!requireStudyLogin(() => startPuzzle(set, fromStart))) return
   try {
+    progress.value = currentStudyProgress()?.puzzles || progress.value
     if (fromStart || progressFor(set).completed) await savePuzzleOnServer(set.id, 0, true)
     const cursor = fromStart ? 0 : Math.min(progressFor(set).cursor, set.sentenceCount - 1)
     progress.value = currentStudyProgress()?.puzzles || progress.value

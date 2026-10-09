@@ -39,6 +39,7 @@
 import { computed, ref } from 'vue'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { getCurrentUser, markProfileSkipped, needsProfile, updateNickname, uploadAvatar } from '../../services/auth.js'
+import { resumePendingStudyAction } from '../../services/study-progress-api.js'
 
 const currentUser = getCurrentUser()
 const nickname = ref(needsProfile(currentUser) ? '' : currentUser.name)
@@ -53,7 +54,12 @@ function chooseImage() {
   uni.chooseImage({ count: 1, success: (result) => { avatarPath.value = result.tempFilePaths?.[0] || '' } })
 }
 function onNicknameInput(event) { nickname.value = event?.detail?.value || '' }
-function finish() { uni.navigateBack({ fail: () => uni.redirectTo({ url: '/pages/account/index' }) }) }
+function finish() {
+  uni.navigateBack({
+    success: resumePendingStudyAction,
+    fail: () => uni.redirectTo({ url: '/pages/account/index', success: resumePendingStudyAction })
+  })
+}
 async function handleBack() {
   if (submitting.value) return
   if (initialProfile) skipProfile()

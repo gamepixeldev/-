@@ -1,5 +1,5 @@
 <template>
-  <StudyLayout title="登录">
+  <StudyLayout title="登录" :back-action="leaveLogin">
     <view class="page login-page">
       <view class="login-visual"><view class="login-book"><text>读</text><text class="login-book-small">READ</text></view><view class="login-visual-glow"></view></view>
       <text class="login-title">让每一次阅读都有迹可循</text>
@@ -12,14 +12,13 @@
 </template>
 
 <script setup>
-import { onUnmounted, ref } from 'vue'
+import { ref } from 'vue'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { loginWithWechat, shouldPromptForProfile } from '../../services/auth.js'
 import { cancelPendingStudyAction, refreshStudyProgress, resumePendingStudyAction } from '../../services/study-progress-api.js'
 
 const submitting = ref(false)
 const error = ref('')
-onUnmounted(cancelPendingStudyAction)
 async function startLogin() {
   if (submitting.value) return
   submitting.value = true
@@ -27,11 +26,17 @@ async function startLogin() {
   try {
     const user = await loginWithWechat()
     await refreshStudyProgress().catch(() => {})
-    if (shouldPromptForProfile(user)) uni.redirectTo({ url: '/pages/account/profile' })
-    else uni.navigateBack({ fail: () => uni.redirectTo({ url: '/pages/account/index' }) })
-    resumePendingStudyAction()
+    if (shouldPromptForProfile(user)) {
+      uni.redirectTo({ url: '/pages/account/profile' })
+    } else {
+      uni.navigateBack({
+        success: resumePendingStudyAction,
+        fail: () => uni.redirectTo({ url: '/pages/account/index', success: resumePendingStudyAction })
+      })
+    }
   } catch (failure) { error.value = failure.message || '登录失败，请稍后再试' }
   finally { submitting.value = false }
 }
-function continueAsGuest() { cancelPendingStudyAction(); uni.navigateBack({ fail: () => uni.switchTab({ url: '/pages/index/index' }) }) }
+function leaveLogin() { cancelPendingStudyAction(); uni.navigateBack({ fail: () => uni.switchTab({ url: '/pages/index/index' }) }) }
+function continueAsGuest() { leaveLogin() }
 </script>
