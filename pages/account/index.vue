@@ -25,7 +25,7 @@
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
-import { getCurrentUser, logoutLocal } from '../../services/auth.js'
+import { getCurrentUser, logout, refreshCurrentUser } from '../../services/auth.js'
 import { loadFavoriteWords, loadRecentItems } from '../../services/study-records.js'
 
 const user = ref(getCurrentUser())
@@ -35,12 +35,13 @@ onShow(() => {
   user.value = getCurrentUser()
   recentCount.value = loadRecentItems().length
   favoriteCount.value = loadFavoriteWords().length
+  if (user.value) refreshCurrentUser().then((current) => { user.value = current }).catch(() => {})
 })
 function go(url) { uni.navigateTo({ url }) }
 function openLogin() { if (!user.value) go('/pages/account/login') }
 function confirmLogout() {
   uni.showModal({ title: '退出登录', content: '确定退出当前账号吗？', success(result) {
-    if (result.confirm) { logoutLocal(); user.value = null }
+    if (result.confirm) logout().finally(() => { user.value = null })
   } })
 }
 </script>

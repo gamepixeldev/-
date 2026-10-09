@@ -4,11 +4,39 @@ const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 export function getAuthSession() {
   try {
     const session = uni.getStorageSync(storageKey)
+    if (session?.expiresAt && Date.parse(session.expiresAt) <= Date.now()) {
+      uni.removeStorageSync(storageKey)
+      return null
+    }
     return session && typeof session.token === 'string' && session.token && session.user?.id ? session : null
   } catch (_) { return null }
 }
 
 export function getCurrentUser() { return getAuthSession()?.user || null }
+
+function requestWithToken(path, method, token) {
+  return new Promise((resolve, reject) => {
+    uni.request({
+      url: apiBaseUrl + '/api/v1/' + path,
+      method,
+      header: { Accept: 'application/json', Authorization: 'Bearer ' + token },
+      success(response) { resolve(response) },
+      fail() { reject(new Error('网络连接失败')) }
+    })
+  })
+}
+
+export async function refreshCurrentUser() {
+  const session = getAuthSession()
+  if (!session) return null
+  const response = await requestWithToken('auth/me', 'GET', session.token)
+  if (response.statusCode === 401) { logoutLocal(); return null }
+  if (response.statusCode !== 200 || !response.data?.user?.id) throw new Error('账号信息暂时无法获取')
+  const updated = { ...session, user: response.data.user }
+  uni.setStorageSync(storageKey, updated)
+  uni.$emit('readEnglishAuthUpdate', updated.user)
+  return updated.user
+}
 
 function exchangeWechatCode(code) {
   return new Promise((resolve, reject) => {
@@ -51,4 +79,12 @@ export async function loginWithWechat() {
 export function logoutLocal() {
   try { uni.removeStorageSync(storageKey) } catch (_) {}
   uni.$emit('readEnglishAuthUpdate', null)
+}
+
+export async function logout() {
+  const session = getAuthSession()
+  if (session) {
+    try { await requestWithToken('auth/logout', 'POST', session.token) } catch (_) {}
+  }
+  logoutLocal()
 }
