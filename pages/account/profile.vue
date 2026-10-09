@@ -1,9 +1,9 @@
 <template>
-  <StudyLayout title="编辑资料">
+  <StudyLayout :title="initialProfile ? '完善资料' : '编辑资料'" :back-action="handleBack">
     <view class="page profile-page">
       <view class="profile-intro">
         <text class="profile-title">用喜欢的样子，继续阅读</text>
-        <text class="profile-subtitle">选择头像、填写昵称，之后也可以随时修改。</text>
+        <text class="profile-subtitle">{{ initialProfile ? '填写昵称后完成登录，头像可以稍后再换。' : '昵称和头像都可以随时修改。' }}</text>
       </view>
 
       <view class="profile-card">
@@ -30,7 +30,6 @@
         <text v-if="error" class="profile-error">{{ error }}</text>
       </view>
 
-      <text v-if="canSkip" class="profile-skip" @tap="finish">暂时跳过</text>
     </view>
   </StudyLayout>
 </template>
@@ -38,13 +37,13 @@
 <script setup>
 import { computed, ref } from 'vue'
 import StudyLayout from '../../components/StudyLayout.vue'
-import { getCurrentUser, needsProfile, updateNickname, uploadAvatar } from '../../services/auth.js'
+import { getCurrentUser, logout, needsProfile, updateNickname, uploadAvatar } from '../../services/auth.js'
 
 const currentUser = getCurrentUser()
 const nickname = ref(needsProfile(currentUser) ? '' : currentUser.name)
 const avatarPath = ref('')
 const avatarPreview = computed(() => avatarPath.value || getCurrentUser()?.avatarUrl || '')
-const canSkip = needsProfile(currentUser)
+const initialProfile = needsProfile(currentUser)
 const submitting = ref(false)
 const error = ref('')
 
@@ -54,6 +53,11 @@ function chooseImage() {
 }
 function onNicknameInput(event) { nickname.value = event?.detail?.value || '' }
 function finish() { uni.navigateBack({ fail: () => uni.redirectTo({ url: '/pages/account/index' }) }) }
+async function handleBack() {
+  if (submitting.value) return
+  if (initialProfile) await logout()
+  finish()
+}
 
 async function saveProfile(event) {
   if (submitting.value) return
@@ -86,5 +90,4 @@ async function saveProfile(event) {
 .nickname-input { height: 88rpx; padding: 0 22rpx; background: #f4f7fc; border: 2rpx solid #e4eaf2; border-radius: 19rpx; color: #344866; font-size: 27rpx; }
 .profile-save { margin-top: 50rpx; }
 .profile-error { display: block; margin-top: 20rpx; color: #c85e58; font-size: 22rpx; text-align: center; }
-.profile-skip { display: block; margin-top: 37rpx; text-align: center; color: #8191a7; font-size: 22rpx; padding: 14rpx; }
 </style>

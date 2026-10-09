@@ -38,6 +38,10 @@ onShow(() => {
   user.value = getCurrentUser()
   recentCount.value = loadRecentItems().length
   favoriteCount.value = loadFavoriteWords().length
+  if (user.value && needsProfile(user.value)) {
+    uni.navigateTo({ url: '/pages/account/profile' })
+    return
+  }
   if (user.value) refreshCurrentUser().then((current) => { user.value = current }).catch(() => {})
 })
 function go(url) { uni.navigateTo({ url }) }
