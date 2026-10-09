@@ -14,16 +14,54 @@ export function getAuthSession() {
 
 export function getCurrentUser() { return getAuthSession()?.user || null }
 
-function requestWithToken(path, method, token) {
+function requestWithToken(path, method, token, data) {
   return new Promise((resolve, reject) => {
     uni.request({
       url: apiBaseUrl + '/api/v1/' + path,
       method,
-      header: { Accept: 'application/json', Authorization: 'Bearer ' + token },
+      header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      data,
       success(response) { resolve(response) },
       fail() { reject(new Error('网络连接失败')) }
     })
   })
+}
+
+function saveCurrentUser(user) {
+  const session = getAuthSession()
+  if (!session || !user?.id) return null
+  uni.setStorageSync(storageKey, { ...session, user })
+  uni.$emit('readEnglishAuthUpdate', user)
+  return user
+}
+
+export function needsProfile(user) { return !user?.name || user.name === '微信用户' }
+
+export async function updateNickname(name) {
+  const session = getAuthSession()
+  if (!session) throw new Error('请先登录')
+  const response = await requestWithToken('auth/profile', 'PATCH', session.token, { name })
+  if (response.statusCode !== 200 || !response.data?.user) throw new Error(response.data?.error?.message || '昵称保存失败')
+  return saveCurrentUser(response.data.user)
+}
+
+export async function uploadAvatar(filePath) {
+  const session = getAuthSession()
+  if (!session) throw new Error('请先登录')
+  const response = await new Promise((resolve, reject) => {
+    uni.uploadFile({
+      url: apiBaseUrl + '/api/v1/auth/avatar',
+      filePath,
+      name: 'avatar',
+      header: { Accept: 'application/json', Authorization: 'Bearer ' + session.token },
+      success: resolve,
+      fail: () => reject(new Error('头像上传失败，请检查网络'))
+    })
+  })
+  let data
+  try { data = JSON.parse(response.data) } catch (_) { throw new Error('头像上传失败，请重试') }
+  if (response.statusCode !== 200 || !data?.user) throw new Error(data?.error?.message || '头像上传失败，请重试')
+  return saveCurrentUser(data.user)
 }
 
 export async function refreshCurrentUser() {
@@ -32,10 +70,7 @@ export async function refreshCurrentUser() {
   const response = await requestWithToken('auth/me', 'GET', session.token)
   if (response.statusCode === 401) { logoutLocal(); return null }
   if (response.statusCode !== 200 || !response.data?.user?.id) throw new Error('账号信息暂时无法获取')
-  const updated = { ...session, user: response.data.user }
-  uni.setStorageSync(storageKey, updated)
-  uni.$emit('readEnglishAuthUpdate', updated.user)
-  return updated.user
+  return saveCurrentUser(response.data.user)
 }
 
 function exchangeWechatCode(code) {

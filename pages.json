@@ -24,6 +24,7 @@
 		,{"path":"pages/recent/index","style":{"navigationStyle":"custom","navigationBarTitleText":"最近学习"}}
 		,{"path":"pages/account/index","style":{"navigationStyle":"custom","navigationBarTitleText":"我的"}}
 		,{"path":"pages/account/login","style":{"navigationStyle":"custom","navigationBarTitleText":"登录"}}
+		,{"path":"pages/account/profile","style":{"navigationStyle":"custom","navigationBarTitleText":"编辑资料"}}
 		,{"path":"pages/reading/series","style":{"navigationStyle":"custom","navigationBarTitleText":"小说目录"}}
 		,{"path":"pages/reading/chapter","style":{"navigationStyle":"custom","navigationBarTitleText":"章节阅读"}}
 	],
