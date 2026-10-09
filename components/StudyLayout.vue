@@ -12,6 +12,7 @@
       <slot />
     </scroll-view>
     <slot name="fixed-action" />
+    <slot name="overlay" />
   </view>
   <view v-if="toast" class="toast">{{ toast }}</view>
 </template>
