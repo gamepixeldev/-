@@ -3,7 +3,7 @@
     <view class="status-spacer" :style="statusSpacerStyle"></view>
     <view v-if="!immersive" class="topbar" :style="headerStyle">
       <view v-if="showBack" class="back-hit" @tap="goBack"><text class="back-arrow">‹</text></view>
-      <view v-else class="back-hit back-placeholder"></view>
+      <view v-else class="back-hit back-placeholder"><slot name="leading" /></view>
       <view class="top-title">{{ title }}</view>
       <view class="top-action"><slot name="action" /></view>
     </view>
