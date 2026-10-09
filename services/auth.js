@@ -1,4 +1,5 @@
 const storageKey = 'readEnglishAuthSession'
+const skippedProfileKey = 'readEnglishSkippedProfileUsers'
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
 export function getAuthSession() {
@@ -37,12 +38,40 @@ function saveCurrentUser(user) {
 
 export function needsProfile(user) { return !user?.name || user.name === '微信用户' }
 
+export function displayUserName(user) {
+  if (!user) return ''
+  return needsProfile(user) ? `用户 ${Number(user.id) + 10000}` : user.name
+}
+
+export function shouldPromptForProfile(user) {
+  if (!user) return false
+  if (!needsProfile(user)) return false
+  try { return !uni.getStorageSync(skippedProfileKey)?.[user.id] } catch (_) { return true }
+}
+
+export function markProfileSkipped(user) {
+  if (!user?.id) return
+  try {
+    const skipped = uni.getStorageSync(skippedProfileKey) || {}
+    uni.setStorageSync(skippedProfileKey, { ...skipped, [user.id]: true })
+  } catch (_) {}
+}
+
 export async function updateNickname(name) {
   const session = getAuthSession()
   if (!session) throw new Error('请先登录')
   const response = await requestWithToken('auth/profile', 'PATCH', session.token, { name })
   if (response.statusCode !== 200 || !response.data?.user) throw new Error(response.data?.error?.message || '昵称保存失败')
-  return saveCurrentUser(response.data.user)
+  const user = saveCurrentUser(response.data.user)
+  if (!user) return null
+  try {
+    const skipped = uni.getStorageSync(skippedProfileKey) || {}
+    if (skipped[user.id]) {
+      delete skipped[user.id]
+      uni.setStorageSync(skippedProfileKey, skipped)
+    }
+  } catch (_) {}
+  return user
 }
 
 export async function uploadAvatar(filePath) {

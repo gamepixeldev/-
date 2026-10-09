@@ -14,7 +14,7 @@
 <script setup>
 import { ref } from 'vue'
 import StudyLayout from '../../components/StudyLayout.vue'
-import { loginWithWechat, needsProfile } from '../../services/auth.js'
+import { loginWithWechat, shouldPromptForProfile } from '../../services/auth.js'
 
 const submitting = ref(false)
 const error = ref('')
@@ -24,7 +24,7 @@ async function startLogin() {
   error.value = ''
   try {
     const user = await loginWithWechat()
-    if (needsProfile(user)) uni.redirectTo({ url: '/pages/account/profile' })
+    if (shouldPromptForProfile(user)) uni.redirectTo({ url: '/pages/account/profile' })
     else uni.navigateBack({ fail: () => uni.redirectTo({ url: '/pages/account/index' }) })
   } catch (failure) { error.value = failure.message || '登录失败，请稍后再试' }
   finally { submitting.value = false }

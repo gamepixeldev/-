@@ -3,7 +3,7 @@
     <view class="page account-page">
       <view class="account-hero">
         <view class="account-avatar"><image v-if="user?.avatarUrl" :src="user.avatarUrl" mode="aspectFill" /><text v-else>{{ user ? '我' : '读' }}</text></view>
-        <view class="account-identity"><text class="account-name">{{ user ? (needsProfile(user) ? '设置你的昵称' : user.name) : '欢迎来到读句' }}</text><text class="account-subtitle">{{ user ? '今天也读一点英语' : '登录后开启你的学习空间' }}</text></view>
+        <view class="account-identity"><text class="account-name">{{ user ? displayUserName(user) : '欢迎来到读句' }}</text><text class="account-subtitle">{{ user ? '今天也读一点英语' : '登录后开启你的学习空间' }}</text></view>
         <text class="account-hero-arrow" @tap="openLogin">{{ user ? '' : '›' }}</text>
       </view>
 
@@ -28,7 +28,7 @@
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
-import { getCurrentUser, logout, needsProfile, refreshCurrentUser } from '../../services/auth.js'
+import { displayUserName, getCurrentUser, logout, refreshCurrentUser } from '../../services/auth.js'
 import { loadFavoriteWords, loadRecentItems } from '../../services/study-records.js'
 
 const user = ref(getCurrentUser())
@@ -38,10 +38,6 @@ onShow(() => {
   user.value = getCurrentUser()
   recentCount.value = loadRecentItems().length
   favoriteCount.value = loadFavoriteWords().length
-  if (user.value && needsProfile(user.value)) {
-    uni.navigateTo({ url: '/pages/account/profile' })
-    return
-  }
   if (user.value) refreshCurrentUser().then((current) => { user.value = current }).catch(() => {})
 })
 function go(url) { uni.navigateTo({ url }) }
