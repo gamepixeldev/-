@@ -1,0 +1,46 @@
+<template>
+  <StudyLayout title="我的">
+    <view class="page account-page">
+      <view class="account-hero">
+        <view class="account-avatar"><image v-if="user?.avatarUrl" :src="user.avatarUrl" mode="aspectFill" /><text v-else>{{ user ? '我' : '读' }}</text></view>
+        <view class="account-identity"><text class="account-name">{{ user?.name || '欢迎来到读句' }}</text><text class="account-subtitle">{{ user ? '今天也读一点英语' : '登录后开启你的学习空间' }}</text></view>
+        <text class="account-hero-arrow" @tap="openLogin">{{ user ? '' : '›' }}</text>
+      </view>
+
+      <button v-if="!user" class="primary-button account-login-button" @tap="openLogin">微信登录</button>
+
+      <view class="account-section-title">我的学习</view>
+      <view class="account-menu">
+        <view class="account-menu-row" @tap="go('/pages/recent/index')"><view class="account-menu-icon account-blue">▤</view><text>最近学习</text><text class="account-menu-meta">{{ recentCount ? recentCount + ' 条' : '' }}</text><text class="chevron">›</text></view>
+        <view class="account-menu-row" @tap="go('/pages/vocab/list')"><view class="account-menu-icon account-gold">★</view><text>收藏单词</text><text class="account-menu-meta">{{ favoriteCount ? favoriteCount + ' 个' : '' }}</text><text class="chevron">›</text></view>
+      </view>
+
+      <view class="account-section-title">账号</view>
+      <view class="account-menu"><view class="account-menu-row" @tap="user ? confirmLogout() : openLogin()"><view class="account-menu-icon account-green">{{ user ? '↪' : '☺' }}</view><text>{{ user ? '退出登录' : '登录账号' }}</text><text class="chevron">›</text></view></view>
+    </view>
+  </StudyLayout>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import StudyLayout from '../../components/StudyLayout.vue'
+import { getCurrentUser, logoutLocal } from '../../services/auth.js'
+import { loadFavoriteWords, loadRecentItems } from '../../services/study-records.js'
+
+const user = ref(getCurrentUser())
+const recentCount = ref(0)
+const favoriteCount = ref(0)
+onShow(() => {
+  user.value = getCurrentUser()
+  recentCount.value = loadRecentItems().length
+  favoriteCount.value = loadFavoriteWords().length
+})
+function go(url) { uni.navigateTo({ url }) }
+function openLogin() { if (!user.value) go('/pages/account/login') }
+function confirmLogout() {
+  uni.showModal({ title: '退出登录', content: '确定退出当前账号吗？', success(result) {
+    if (result.confirm) { logoutLocal(); user.value = null }
+  } })
+}
+</script>
