@@ -1,6 +1,6 @@
 import { getAuthSession, logoutLocal } from './auth.js'
+import { API_BASE_URL } from '../config/api.js'
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 let snapshot = null
 let snapshotUserId = null
 let pendingAction = null
@@ -37,7 +37,7 @@ function request(path, method = 'GET', data) {
   if (!session) return Promise.reject(new Error('请先登录'))
   return new Promise((resolve, reject) => {
     uni.request({
-      url: apiBaseUrl + '/api/v1/me/' + path,
+      url: API_BASE_URL + '/api/v1/me/' + path,
       method,
       data,
       header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.token },
@@ -90,6 +90,22 @@ export async function recordGrammarOnServer(lessonId) {
   return result
 }
 
+export function practiceStatus(kind, contentId, page = 1) {
+  return request('practice-attempts?kind=' + encodeURIComponent(kind) + '&contentId=' + encodeURIComponent(contentId) + '&page=' + page)
+}
+
+export function startPractice(kind, contentId, restart = false) {
+  return request('practice-attempts', 'POST', { kind, contentId: Number(contentId), restart })
+}
+
+export function submitPracticeAnswer(attemptId, questionId, answer) {
+  return request('practice-attempts/' + encodeURIComponent(attemptId) + '/answers', 'POST', { questionId: Number(questionId), answer })
+}
+
+export function practiceAttempt(attemptId) {
+  return request('practice-attempts/' + encodeURIComponent(attemptId))
+}
+
 export async function savePuzzleOnServer(setId, cursorNext, reset = false) {
   const result = await request('puzzle-progress/' + encodeURIComponent(setId), 'PUT', { cursorNext, reset })
   await refreshStudyProgress()
@@ -104,7 +120,7 @@ export async function clearRecentOnServer() {
 export function serverRecentItems(data = currentStudyProgress()) {
   return (data?.recent || []).map(row => {
     const id = Number(row.targetId)
-    const base = { key: row.category + ':' + id, index: id, title: row.title || '已下架内容', subtitle: row.subtitle || '', time: Date.parse(row.lastActiveAt) || 0 }
+    const base = { key: row.category + ':' + id, index: id, title: row.title || '已下架内容', subtitle: row.subtitle || '', coverUrl: row.coverUrl || '', time: Date.parse(row.lastActiveAt) || 0 }
     if (row.category === 'reading' && row.readingKind === 'chapter') return { ...base, type: 'externalArticle', seriesId: row.seriesId, chapterId: id }
     if (row.category === 'reading') return { ...base, type: 'apiArticle', articleId: id }
     if (row.category === 'word') return { ...base, type: 'apiWord', wordId: id, word: row.title }

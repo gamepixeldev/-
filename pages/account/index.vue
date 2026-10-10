@@ -15,6 +15,12 @@
         <view class="account-menu-row" @tap="go('/pages/vocab/list')"><view class="account-menu-icon account-gold">★</view><text>收藏单词</text><text class="account-menu-meta">{{ favoriteCount ? favoriteCount + ' 个' : '' }}</text><text class="chevron">›</text></view>
       </view>
 
+      <view class="account-section-title">帮助与反馈</view>
+      <view class="account-menu">
+        <view class="account-menu-row" @tap="go('/pages/feedback/index')"><view class="account-menu-icon account-green">✎</view><text>意见反馈</text><text class="chevron">›</text></view>
+        <view class="account-menu-row" @tap="go('/pages/feedback/history')"><view class="account-menu-icon account-blue">▤</view><text>反馈记录</text><text v-if="feedbackUnreadCount" class="feedback-unread-badge">{{ feedbackUnreadCount > 99 ? '99+' : feedbackUnreadCount }}</text><text class="chevron">›</text></view>
+      </view>
+
       <view class="account-section-title">账号</view>
       <view class="account-menu">
         <view v-if="user" class="account-menu-row" @tap="go('/pages/account/profile')"><view class="account-menu-icon account-blue">✎</view><text>编辑昵称和头像</text><text class="chevron">›</text></view>
@@ -31,14 +37,17 @@ import StudyLayout from '../../components/StudyLayout.vue'
 import { displayUserName, getCurrentUser, logout, refreshCurrentUser } from '../../services/auth.js'
 import { clearStudyProgress } from '../../services/study-progress-api.js'
 import { currentStudyProgress, refreshStudyProgress, serverRecentItems } from '../../services/study-progress-api.js'
+import { readingApi } from '../../services/reading-api.js'
 
 const user = ref(getCurrentUser())
 const recentCount = ref(0)
 const favoriteCount = ref(0)
+const feedbackUnreadCount = ref(0)
 onShow(() => {
   user.value = getCurrentUser()
   recentCount.value = serverRecentItems().length
   favoriteCount.value = currentStudyProgress()?.favoriteWordIds?.length || 0
+  readingApi.feedbackHistory(1, false).then(result => { feedbackUnreadCount.value = Number(result.unreadCount || 0) }).catch(() => {})
   if (user.value) {
     refreshCurrentUser().then((current) => { user.value = current }).catch(() => {})
     refreshStudyProgress().then(data => { recentCount.value = data?.recent?.length || 0; favoriteCount.value = data?.favoriteWordIds?.length || 0 }).catch(() => {})

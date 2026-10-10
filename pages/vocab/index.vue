@@ -8,7 +8,9 @@
 					<view><text class="today-label">TODAY'S WORDS</text><text class="today-title">今日单词</text></view>
 					<text class="today-date">{{ todayDateLabel }}</text>
 				</view>
-				<view class="today-progress-row"><text>已完成 {{ completedCount }} / {{ todayWords.length }}</text>
+				<view v-if="todayLoading && !todayLoaded" class="today-loading"><view class="skeleton-line short"></view><view class="skeleton-line"></view><view class="skeleton-line medium"></view></view>
+				<view v-else-if="!todayWords.length" class="today-empty"><text class="today-empty-mark">Aa</text><text class="today-empty-title">{{ todayError ? '今日单词加载失败' : '今日单词还未更新' }}</text><text class="today-empty-copy">{{ todayError || '稍后再来看看，也可以先读一篇文章。' }}</text><text v-if="todayError" class="today-retry" @tap="loadTodayWords">重新加载　›</text></view>
+				<template v-else><view class="today-progress-row"><text>已完成 {{ completedCount }} / {{ todayWords.length }}</text>
 				</view>
 				<view class="progress-track">
 					<view class="progress-fill" :style="{width: progressPercent + '%'}"></view>
@@ -17,7 +19,7 @@
 						:class="{'today-chip-done':isTodayWordDone(word)}">{{ word.headword }}<text
 							v-if="isTodayWordDone(word)"> ✓</text></text></view><button class="primary-button"
 					@tap="openTodayWord">{{ completedCount === todayWords.length && todayWords.length ? '再学一遍今日单词' : completedCount ? '继续今日学习' : '开始今日学习' }}</button><text
-					class="today-spell-link" @tap="beginTodaySpelling">直接拼写　›</text>
+					class="today-spell-link" @tap="beginTodaySpelling">直接拼写　›</text></template>
 			</view>
 			<view class="card favorite-entry" @tap="openFavorites"><text class="shortcut-symbol shortcut-star">★</text>
 				<view class="favorite-entry-copy"><text class="shortcut-title">我的收藏</text><text
@@ -33,8 +35,8 @@
 					<text class="chevron">›</text>
 				</view>
 			</view>
-			<view v-else class="card word-empty"><text class="card-title">暂无单词记录</text><text class="inline-link"
-					@tap="openTodayWord">开始今日学习　›</text></view>
+			<view v-else-if="recentLoading" class="state-skeleton"><view class="skeleton-line medium"></view><view class="skeleton-line short"></view></view>
+			<view v-else class="study-empty-state"><text class="study-empty-icon">✦</text><text class="study-empty-title">还没有学习记录</text><text class="study-empty-copy">学完单词后，会在这里找到它们。</text><text v-if="todayWords.length" class="study-empty-action" @tap="openTodayWord">开始今日学习　›</text></view>
 		</view>
 	</StudyLayout>
 </template>
@@ -42,12 +44,16 @@
 	import { computed, ref } from 'vue'
 	import { onShow } from '@dcloudio/uni-app'
 	import StudyLayout from '../../components/StudyLayout.vue'
-	import { localDayKey } from '../../config/daily-words.js'
+	import { localDayKey } from '../../utils/local-date.js'
 	import { readingApi } from '../../services/reading-api.js'
 	import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, serverRecentItems } from '../../services/study-progress-api.js'
 
 	const todayKey = ref(localDayKey())
 	const todayWords = ref([])
+	const todayLoading = ref(false)
+	const todayLoaded = ref(false)
+	const todayError = ref('')
+	const recentLoading = ref(true)
 	const progress = ref(currentStudyProgress())
 	const recentItems = ref(serverRecentItems())
 	const todayDateLabel = computed(() => {
@@ -60,17 +66,26 @@
 	const recentWords = computed(() => recentItems.value.filter(item => item.type === 'apiWord').slice(0, 5))
 
 	onShow(async () => {
-		todayKey.value = localDayKey()
-		try { const result = await readingApi.dailyWords(); todayKey.value = result.date; todayWords.value = result.items || [] }
-		catch (error) { todayWords.value = []; uni.showToast({title:error.message || '今日单词加载失败',icon:'none'}) }
-		refreshStudyProgress().then(data => { progress.value = data; recentItems.value = serverRecentItems(data) }).catch(() => {})
+		const day = localDayKey()
+		if (todayKey.value !== day) { todayWords.value = []; todayLoaded.value = false }
+		todayKey.value = day
+		loadTodayWords()
+		recentLoading.value = !recentItems.value.length
+		refreshStudyProgress().then(data => { progress.value = data; recentItems.value = serverRecentItems(data) }).catch(() => {}).finally(() => { recentLoading.value = false })
 	})
+	async function loadTodayWords() {
+		todayLoading.value = true
+		todayError.value = ''
+		try { const result = await readingApi.dailyWords(); todayKey.value = result.date; todayWords.value = result.items || [] }
+		catch (error) { todayError.value = error.message || '请检查网络后重试'; todayWords.value = [] }
+		finally { todayLoaded.value = true; todayLoading.value = false }
+	}
 
 	function isTodayWordDone(word) { return Boolean(progress.value?.dailyWordIdsByDate?.[todayKey.value]?.includes(Number(word.id))) }
 
 	function openWord(word, readOnly = false, position = 0) {
 		const ids = todayWords.value.map(item => item.id).join(',')
-		uni.navigateTo({ url: '/pages/vocab/detail?item=0&apiWordId=' + word.id + (readOnly ? '&readonly=1' : '&study=daily&day=' + todayKey.value + '&apiWordIds=' + ids + '&apiWordPosition=' + position) })
+		uni.navigateTo({ url: '/pages/vocab/detail?apiWordId=' + word.id + (readOnly ? '&readonly=1' : '&study=daily&day=' + todayKey.value + '&apiWordIds=' + ids + '&apiWordPosition=' + position) })
 	}
 
 	function openTodayWord() {

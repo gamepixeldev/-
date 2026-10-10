@@ -1,6 +1,6 @@
 <template>
   <StudyLayout v-if="ready" :title="isScoped ? '本文重点词汇' : '我的收藏'">
-    <view class="page"><view class="intro-block"><text class="eyebrow">{{ isScoped ? 'ARTICLE WORDS' : 'SAVED WORDS' }}</text><text class="large-title">{{ isScoped ? articleTitle + ' · 重点词汇' : '我的收藏' }}</text></view><view v-if="apiLoading" class="card word-empty"><text class="card-title">正在加载词汇…</text></view><view v-else-if="apiError" class="card word-empty"><text class="card-title">词汇加载失败</text><text class="card-sub">{{ apiError }}</text><text class="inline-link" @tap="loadWords">重试　›</text></view><view v-else-if="visibleWords.length" class="word-list"><view v-for="word in visibleWords" :key="word.wordId" class="card word-row" @tap="openWord(word)"><view><text class="word-main">{{ word.word }}</text><text class="word-sub">{{ word.pos }}　{{ word.meaning }}</text></view><text v-if="learnedWordIds.includes(Number(word.wordId))" class="row-learned">已学完</text><text v-if="favoriteWordIds.includes(Number(word.wordId))" class="row-favorite">★</text><text class="chevron">›</text></view></view><view v-else class="card word-empty"><text class="card-title">{{ readingId ? '暂无重点词汇' : '暂无收藏' }}</text><text v-if="!readingId" class="inline-link" @tap="back">返回今日单词　›</text></view></view>
+    <view class="page"><view class="intro-block"><text class="eyebrow">{{ isScoped ? 'ARTICLE WORDS' : 'SAVED WORDS' }}</text><text class="large-title">{{ isScoped ? articleTitle + ' · 重点词汇' : '我的收藏' }}</text></view><view v-if="apiLoading" class="state-skeleton"><view class="skeleton-line medium"></view><view class="skeleton-line short"></view></view><view v-else-if="apiError" class="study-empty-state"><text class="study-empty-title">词汇加载失败</text><text class="study-empty-copy">{{ apiError }}</text><text class="study-empty-action" @tap="loadWords">重新加载　›</text></view><view v-else-if="visibleWords.length" class="word-list"><view v-for="word in visibleWords" :key="word.wordId" class="card word-row" @tap="openWord(word)"><view><text class="word-main">{{ word.word }}</text><text class="word-sub">{{ word.pos }}　{{ word.meaning }}</text></view><text v-if="learnedWordIds.includes(Number(word.wordId))" class="row-learned">已学完</text><text v-if="favoriteWordIds.includes(Number(word.wordId))" class="row-favorite">★</text><text class="chevron">›</text></view></view><view v-else class="study-empty-state"><text class="study-empty-icon">{{ readingId ? 'Aa' : '☆' }}</text><text class="study-empty-title">{{ readingId ? '暂无重点词汇' : '还没有收藏单词' }}</text><text class="study-empty-copy">{{ readingId ? '这篇文章暂未添加重点词汇。' : '遇到想反复看的单词，点亮详情页的星星。' }}</text><text v-if="!readingId" class="study-empty-action" @tap="back">返回今日单词　›</text></view></view>
   </StudyLayout>
 </template>
 <script setup>
@@ -11,20 +11,12 @@ import { readingApi } from '../../services/reading-api.js'
 import { currentStudyProgress, refreshStudyProgress } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
-const articleIndex = ref(-1)
-const source = ref('article')
-const seriesIndex = ref(0)
-const chapterIndex = ref(0)
 const readingId = ref('')
 const apiArticle = ref(null)
 const apiWords = ref([])
 const apiError = ref('')
 const apiLoading = ref(false)
 onLoad(options => {
-  articleIndex.value = options.article === undefined ? -1 : Number(options.article)
-  source.value = options.source || 'article'
-  seriesIndex.value = Number(options.series || 0)
-  chapterIndex.value = Number(options.chapter || 0)
   readingId.value = options.readingId || ''
   ready.value = true
   if (readingId.value) loadWords()
@@ -55,8 +47,8 @@ onShow(() => {
   refreshStudyProgress().then(sync).catch(() => {})
 })
 function openWord(word) {
-  if (readingId.value) { const ids=apiWords.value.map(item=>item.wordId).join(','); uni.navigateTo({url:'/pages/vocab/detail?item=0&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(word.wordId)+'&apiWordIds='+encodeURIComponent(ids)+'&apiWordPosition='+apiWords.value.findIndex(item=>Number(item.wordId)===Number(word.wordId))}); return }
-  if (word.wordId) { uni.navigateTo({url:'/pages/vocab/detail?item=0&apiWordId='+encodeURIComponent(word.wordId)+'&readonly=1'}); return }
+  if (readingId.value) { const ids=apiWords.value.map(item=>item.wordId).join(','); uni.navigateTo({url:'/pages/vocab/detail?readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(word.wordId)+'&apiWordIds='+encodeURIComponent(ids)+'&apiWordPosition='+apiWords.value.findIndex(item=>Number(item.wordId)===Number(word.wordId))}); return }
+  if (word.wordId) { uni.navigateTo({url:'/pages/vocab/detail?apiWordId='+encodeURIComponent(word.wordId)+'&readonly=1'}); return }
 }
 function back() { uni.navigateBack({fail:() => uni.switchTab({url:'/pages/vocab/index'})}) }
 </script>

@@ -18,7 +18,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -35,11 +35,12 @@ defineEmits(['load-more'])
 
 const statusSpacerStyle = ref({})
 const headerStyle = ref({})
+let lastBackAt = 0
 
 function updateSafeArea() {
   // #ifdef MP-WEIXIN
   try {
-    const windowInfo = uni.getSystemInfoSync()
+    const windowInfo = uni.getWindowInfo()
     const statusHeight = Number(windowInfo.statusBarHeight) || 0
     const capsule = uni.getMenuButtonBoundingClientRect()
     const capsuleGap = capsule?.top >= statusHeight ? capsule.top - statusHeight : 0
@@ -57,9 +58,14 @@ function updateSafeArea() {
 }
 
 updateSafeArea()
-onMounted(updateSafeArea)
 
-function goBack() { if (props.backAction) { props.backAction(); return } uni.navigateBack({fail:() => uni.switchTab({url:'/pages/index/index'})}) }
+function goBack() {
+  const now = Date.now()
+  if (now - lastBackAt < 700) return
+  lastBackAt = now
+  if (props.backAction) { props.backAction(); return }
+  uni.navigateBack({ fail: () => uni.switchTab({ url: '/pages/index/index' }) })
+}
 </script>
 
 <style scoped>

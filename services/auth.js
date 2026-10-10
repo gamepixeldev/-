@@ -1,6 +1,7 @@
+import { API_BASE_URL } from '../config/api.js'
+
 const storageKey = 'readEnglishAuthSession'
 const skippedProfileKey = 'readEnglishSkippedProfileUsers'
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
 export function getAuthSession() {
   try {
@@ -18,7 +19,7 @@ export function getCurrentUser() { return getAuthSession()?.user || null }
 function requestWithToken(path, method, token, data) {
   return new Promise((resolve, reject) => {
     uni.request({
-      url: apiBaseUrl + '/api/v1/' + path,
+      url: API_BASE_URL + '/api/v1/' + path,
       method,
       header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       data,
@@ -79,7 +80,7 @@ export async function uploadAvatar(filePath) {
   if (!session) throw new Error('请先登录')
   const response = await new Promise((resolve, reject) => {
     uni.uploadFile({
-      url: apiBaseUrl + '/api/v1/auth/avatar',
+      url: API_BASE_URL + '/api/v1/auth/avatar',
       filePath,
       name: 'avatar',
       header: { Accept: 'application/json', Authorization: 'Bearer ' + session.token },
@@ -105,7 +106,7 @@ export async function refreshCurrentUser() {
 function exchangeWechatCode(code) {
   return new Promise((resolve, reject) => {
     uni.request({
-      url: apiBaseUrl + '/api/v1/auth/wechat',
+      url: API_BASE_URL + '/api/v1/auth/wechat',
       method: 'POST',
       header: { Accept: 'application/json', 'Content-Type': 'application/json' },
       data: { code },

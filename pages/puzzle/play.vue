@@ -1,12 +1,13 @@
 <template>
   <StudyLayout v-if="ready" title="拼句练习" :toast="toastMessage">
-    <view class="page puzzleplay-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width: ((sentenceIndex + (answered ? 1 : 0)) / currentSet.sentences.length * 100) + '%'}"></view></view><text class="muted">{{ sentenceIndex + 1 }} / {{ currentSet.sentences.length }}</text></view><text class="question-type">{{ currentSet.title }}</text><text class="puzzle-cn">{{ puzzle.promptCn }}</text><text class="hint-link puzzle-hint" @tap="requestAnswerHint">需要提示？</text><view class="placed-words"><text v-if="!chosenWords.length" class="muted">点选下方单词，组成正确句子</text><view v-for="(word,i) in chosenWords" :key="i" class="word-token chosen" :class="{ 'answer-correct': checked && positions[i], 'answer-wrong': checked && !positions[i] }" @tap="unpick(i)">{{ word.text }}</view></view><view class="word-bank"><view v-for="(word,i) in bank" :key="i" class="word-token" :class="{used: usedIndexes.includes(i)}" @tap="pick(i)">{{ word.text }}</view></view><view v-if="checked" class="explanation" :class="{ 'feedback-wrong': !correct }"><text class="explanation-title">{{ correct ? '语序正确！' : '标红的词块位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ chosenWords.map(word => word.text).join(' ') }}</text></view><view class="bottom-action"><button class="primary-button" @tap="checkOrNext">{{ answered ? (sentenceIndex < currentSet.sentences.length - 1 ? '下一句' : '完成练习') : '检查答案' }}</button></view></view>
+    <view class="page puzzleplay-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width: ((sentenceIndex + (answered ? 1 : 0)) / currentSet.sentences.length * 100) + '%'}"></view></view><text class="muted">{{ sentenceIndex + 1 }} / {{ currentSet.sentences.length }}</text></view><text class="question-type">{{ currentSet.title }}</text><text class="puzzle-cn">{{ puzzle.promptCn }}</text><text class="hint-link puzzle-hint" @tap="requestAnswerHint">需要提示？</text><text class="puzzle-instruction">点选下方单词，按顺序填入空位</text><view class="placed-words"><view v-for="(word,i) in chosenWords" :key="i" class="puzzle-slot"><view v-if="word" class="word-token chosen" :class="{ 'answer-correct': checked && positions[i], 'answer-wrong': checked && !positions[i] }" @tap="unpick(i)">{{ word.text }}</view><view v-else class="puzzle-empty-slot"></view></view></view><view class="word-bank"><view v-for="(word,i) in bank" :key="i" class="word-token" :class="{used: usedIndexes.includes(i)}" @tap="pick(i)">{{ word.text }}</view></view><view v-if="checked" class="explanation" :class="{ 'feedback-wrong': !correct }"><text class="explanation-title">{{ correct ? '语序正确！' : '标红的词块位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ chosenWords.map(word => word.text).join(' ') }}</text></view><view class="bottom-action"><button class="primary-button" @tap="checkOrNext">{{ answered ? (sentenceIndex < currentSet.sentences.length - 1 ? '下一句' : '完成练习') : '检查答案' }}</button></view><FeedbackEntry target-type="puzzle" :target-id="currentSet.id" :target-title="currentSet.title" /></view>
   </StudyLayout>
 </template>
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
+import FeedbackEntry from '../../components/FeedbackEntry.vue'
 import { readingApi } from '../../services/reading-api.js'
 import { requireStudyLogin, savePuzzleOnServer } from '../../services/study-progress-api.js'
 import { useRewardedHint } from '../../composables/useRewardedHint.js'
@@ -42,7 +43,7 @@ onUnmounted(() => clearTimeout(toastTimer))
 function toast(message) { toastMessage.value = message; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastMessage.value = '' }, 1800) }
 function resetSentence() {
   bank.value = [...puzzle.value.tokens].sort(() => Math.random() - .5)
-  chosenWords.value = []
+  chosenWords.value = Array(bank.value.length).fill(null)
   usedIndexes.value = []
   answered.value = false
   checked.value = false
@@ -51,14 +52,17 @@ function resetSentence() {
 }
 function pick(index) {
   if (answered.value || usedIndexes.value.includes(index)) return
-  chosenWords.value.push(bank.value[index])
+  const slot = chosenWords.value.findIndex(word => !word)
+  if (slot < 0) return
+  chosenWords.value[slot] = { ...bank.value[index], bankIndex: index }
   usedIndexes.value.push(index)
   checked.value = false
 }
 function unpick(position) {
-  if (answered.value) return
-  chosenWords.value.splice(position, 1)
-  usedIndexes.value.splice(position, 1)
+  if (answered.value || !chosenWords.value[position]) return
+  const bankIndex = chosenWords.value[position].bankIndex
+  chosenWords.value[position] = null
+  usedIndexes.value = usedIndexes.value.filter(index => index !== bankIndex)
   checked.value = false
 }
 async function checkOrNext() {
@@ -67,7 +71,7 @@ async function checkOrNext() {
     else { toast('这组练习完成'); uni.navigateBack({fail:() => uni.switchTab({url:'/pages/puzzle/index'})}) }
     return
   }
-  if (chosenWords.value.length !== bank.value.length) { toast('先把所有单词拼完'); return }
+  if (chosenWords.value.some(word => !word)) { toast('先把所有单词拼完'); return }
   if (!requireStudyLogin(checkOrNext)) return
   try {
     const result = await readingApi.checkPuzzleSentence(puzzle.value.id, chosenWords.value.map(word => word.id))
@@ -84,3 +88,9 @@ async function requestAnswerHint() {
   catch (error) { toast(error.message || '提示暂不可用') }
 }
 </script>
+
+<style scoped>
+.puzzle-slot{display:flex;align-items:center;min-height:58rpx;width:132rpx;max-width:100%;flex:none}
+.puzzle-slot .word-token{width:100%;padding-left:7rpx;padding-right:7rpx;text-align:center;white-space:nowrap}
+.puzzle-empty-slot{width:100%;height:58rpx;border:2rpx dashed #b9c8da;border-radius:13rpx;background:#f8fafd}
+</style>

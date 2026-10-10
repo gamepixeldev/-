@@ -1,30 +1,44 @@
 <template>
-  <ReadingGrammarPage v-if="ready && !readingId" :source="source" :item="item" :chapter="chapterIndex" />
-  <StudyLayout v-else title="本文语法解析">
-    <view class="page" v-if="apiArticle && grammarContent"><view class="grammar-hero"><text class="eyebrow">ARTICLE GRAMMAR</text><text class="large-title">{{ apiArticle.translation }} · 语法解析</text><text class="muted">{{ apiArticle.title }}</text></view><rich-text v-if="grammarContent.type === 'richtext'" class="rich-content card" :nodes="grammarContent.html" /><view v-else class="card"><text class="card-title">{{ grammarContent.title || '公众号语法解析' }}</text><text class="card-sub">{{ grammarContent.summary || '点击下方按钮阅读完整解析。' }}</text><button class="primary-button" @tap="openSource">阅读公众号原文</button></view></view>
+  <StudyLayout title="本文语法解析">
+    <view class="page grammar-article-page" v-if="apiArticle && grammarContent">
+      <view class="grammar-article-heading">
+        <text class="eyebrow">本章语法解析</text>
+        <text class="grammar-article-title">{{ apiArticle.translation || apiArticle.title }}</text>
+        <text v-if="apiArticle.translation && apiArticle.title" class="grammar-article-subtitle">{{ apiArticle.title }}</text>
+      </view>
+      <rich-text v-if="grammarContent.html" class="word-detail-content" :nodes="grammarContent.html" />
+      <view v-if="grammarContent.url" class="official-analysis">
+        <view class="official-analysis-top">
+          <view class="official-analysis-icon">文</view>
+          <view class="official-analysis-labels"><text class="official-analysis-kicker">公众号文章</text><text class="official-analysis-source">外部阅读</text></view>
+        </view>
+        <text class="official-analysis-title">{{ grammarContent.title || '语法解析' }}</text>
+        <text class="official-analysis-summary">{{ grammarContent.summary || '本章语法解析发布于公众号。' }}</text>
+        <button class="official-analysis-button" @tap="openSource"><text>阅读公众号原文</text><text class="official-analysis-arrow">↗</text></button>
+      </view>
+      <view class="detail-feedback"><FeedbackEntry target-type="reading" :target-id="apiArticle.id" :target-title="apiArticle.title" /></view>
+    </view>
     <view v-else class="page"><view class="card word-empty"><text class="card-title">{{ error || '正在加载语法解析…' }}</text><text v-if="error" class="inline-link" @tap="loadGrammar">重试　›</text></view></view>
   </StudyLayout>
 </template>
 <script setup>
 import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import ReadingGrammarPage from '../../components/ReadingGrammarPage.vue'
 import StudyLayout from '../../components/StudyLayout.vue'
+import FeedbackEntry from '../../components/FeedbackEntry.vue'
 import { readingApi } from '../../services/reading-api.js'
 import { openOfficialArticle } from '../../utils/open-official-article.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
-const item = ref(0)
-const chapterIndex = ref(0)
-const source = ref('article')
 const readingId = ref('')
 const apiArticle = ref(null)
 const grammarContent = ref(null)
 const error = ref('')
 function openSource() { openOfficialArticle(grammarContent.value || {}) }
 onLoad(options => {
-  if (options.readingId) { readingId.value = options.readingId; loadGrammar() }
-  else { item.value = Number(options.series || options.item || 0); chapterIndex.value = Number(options.chapter || 0); source.value = options.source || 'article'; ready.value = true }
+  if (!options.readingId) { error.value = '文章参数无效'; ready.value = true; return }
+  readingId.value = options.readingId
+  loadGrammar()
 })
 async function loadGrammar() {
   error.value = ''

@@ -1,5 +1,5 @@
 <template>
-  <ReadingArticlePage v-if="ready" :item="item" :api-article="apiArticle" />
+  <ReadingArticlePage v-if="ready" :api-article="apiArticle" />
   <StudyLayout v-else title="文章精读"><view class="page"><view class="card word-empty"><text class="card-title">{{ error || '正在加载文章…' }}</text><text v-if="error" class="inline-link" @tap="loadArticle">重试　›</text></view></view></StudyLayout>
 </template>
 <script setup>
@@ -10,7 +10,6 @@ import StudyLayout from '../../components/StudyLayout.vue'
 import { readingApi } from '../../services/reading-api.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
-const item = ref(0)
 const articleId = ref('')
 const apiArticle = ref(null)
 const error = ref('')
