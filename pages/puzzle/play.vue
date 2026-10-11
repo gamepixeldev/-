@@ -1,6 +1,10 @@
 <template>
   <StudyLayout v-if="ready" title="拼句练习" :toast="toastMessage">
-    <view class="page puzzleplay-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width: ((sentenceIndex + (answered ? 1 : 0)) / currentSet.sentences.length * 100) + '%'}"></view></view><text class="muted">{{ sentenceIndex + 1 }} / {{ currentSet.sentences.length }}</text></view><text class="question-type">{{ currentSet.title }}</text><text class="puzzle-cn">{{ puzzle.promptCn }}</text><text class="hint-link puzzle-hint" @tap="requestAnswerHint">需要提示？</text><view class="placed-words"><view v-for="(word,i) in chosenWords" :key="i" class="puzzle-slot"><view v-if="word" class="word-token chosen" :class="{ 'answer-correct': checked && positions[i], 'answer-wrong': checked && !positions[i] }" @tap="unpick(i)">{{ word.text }}</view><view v-else class="puzzle-empty-slot"></view></view></view><view class="word-bank"><view v-for="(word,i) in bank" :key="i" class="word-token" :class="{used: usedIndexes.includes(i)}" @tap="pick(i)">{{ word.text }}</view></view><view v-if="checked" class="explanation" :class="{ 'feedback-wrong': !correct }"><text class="explanation-title">{{ correct ? '语序正确！' : '标红的词块位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ chosenWords.map(word => word.text).join(' ') }}</text></view><view class="bottom-action"><button class="primary-button" @tap="checkOrNext">{{ answered ? (sentenceIndex < currentSet.sentences.length - 1 ? '下一句' : '完成练习') : '检查答案' }}</button></view><FeedbackEntry target-type="puzzle" :target-id="currentSet.id" :target-title="currentSet.title" /></view>
+    <view class="page puzzleplay-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width: ((sentenceIndex + (answered ? 1 : 0)) / currentSet.sentences.length * 100) + '%'}"></view></view><text class="muted">{{ sentenceIndex + 1 }} / {{ currentSet.sentences.length }}</text></view><text class="question-type">{{ currentSet.title }}</text><text class="puzzle-cn">{{ puzzle.promptCn }}</text><text class="hint-link puzzle-hint" @tap="requestAnswerHint">需要提示？</text><view class="placed-words"><view v-for="(word,i) in chosenWords" :key="i" class="puzzle-slot"><view v-if="word" class="word-token chosen" :class="{ 'answer-correct': checked && positions[i], 'answer-wrong': checked && !positions[i] }" @tap="unpick(i)">{{ word.text }}</view><view v-else class="puzzle-empty-slot"></view></view></view><view class="word-bank"><view v-for="(word,i) in bank" :key="i" class="word-token" :class="{used: usedIndexes.includes(i)}" @tap="pick(i)">{{ word.text }}</view></view><view v-if="checked" class="explanation" :class="{ 'feedback-wrong': !correct }"><text class="explanation-title">{{ correct ? '语序正确！' : '标红的词块位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ chosenWords.map(word => word.text).join(' ') }}</text></view><view class="bottom-action"><button class="primary-button" @tap="checkOrNext">{{ answered ? (sentenceIndex < currentSet.sentences.length - 1 ? '下一句' : '完成练习') : '检查答案' }}</button></view><FeedbackEntry target-type="puzzle" :target-id="currentSet.id" :target-title="currentSet.title" />
+      <!-- #ifdef MP-WEIXIN -->
+      <view v-if="puzzleAdVisible" class="study-ad-slot"><ad :unit-id="adSettings.puzzleAdUnitId" @error="puzzleAdVisible = false" /></view>
+      <!-- #endif -->
+    </view>
     <RewardedHintAnswer :model="answerModal" @close="closeAnswerModal" />
   </StudyLayout>
 </template>
@@ -29,11 +33,16 @@ const correct = ref(false)
 const positions = ref([])
 const hintAnswer = ref('')
 const toastMessage = ref('')
+const adSettings = ref({puzzleAdsEnabled:false,puzzleAdUnitId:''})
+const puzzleAdVisible = ref(false)
 const { request, prepare: prepareHintConfig, answerModal, closeAnswer: closeAnswerModal } = useRewardedHint()
 let toastTimer
 
 onLoad(async options => {
-  prepareHintConfig().catch(() => {})
+  prepareHintConfig().then(config => {
+    adSettings.value = config
+    puzzleAdVisible.value = Boolean(config.puzzleAdsEnabled && config.puzzleAdUnitId)
+  }).catch(() => {})
   setId.value = Number(options.id)
   try {
     currentSet.value = await readingApi.puzzleSet(setId.value)
@@ -101,4 +110,5 @@ async function requestAnswerHint() {
 .puzzle-slot .word-token{width:auto;min-width:108rpx;max-width:100%;min-height:66rpx;padding:12rpx 15rpx;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
 .puzzle-empty-slot{width:108rpx;min-width:108rpx;height:66rpx;border:2rpx dashed #b9c8da;border-radius:15rpx;background:#f8fafd}
 .puzzleplay-page :deep(.feedback-entry){margin:28rpx 0 8rpx;min-height:76rpx}
+.study-ad-slot{margin:26rpx 0 18rpx;overflow:hidden;border-radius:18rpx}
 </style>

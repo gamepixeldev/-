@@ -17,6 +17,9 @@
         <button class="official-analysis-button" @tap="openSource"><text>阅读公众号原文</text><text class="official-analysis-arrow">↗</text></button>
       </view>
       <view class="detail-feedback"><FeedbackEntry target-type="reading" :target-id="apiArticle.id" :target-title="apiArticle.title" /></view>
+      <!-- #ifdef MP-WEIXIN -->
+      <view v-if="grammarAdVisible" class="study-ad-slot"><ad :unit-id="adSettings.grammarAdUnitId" @error="grammarAdVisible = false" /></view>
+      <!-- #endif -->
     </view>
     <view v-else class="page"><view class="card word-empty"><text class="card-title">{{ error || '正在加载语法解析…' }}</text><text v-if="error" class="inline-link" @tap="loadGrammar">重试　›</text></view></view>
   </StudyLayout>
@@ -34,6 +37,8 @@ const readingId = ref('')
 const apiArticle = ref(null)
 const grammarContent = ref(null)
 const error = ref('')
+const adSettings = ref({grammarAdsEnabled:false,grammarAdUnitId:''})
+const grammarAdVisible = ref(false)
 function openSource() { openOfficialArticle(grammarContent.value || {}) }
 onLoad(options => {
   if (!options.readingId) { error.value = '文章参数无效'; ready.value = true; return }
@@ -42,7 +47,21 @@ onLoad(options => {
 })
 async function loadGrammar() {
   error.value = ''
-  try { [apiArticle.value, grammarContent.value] = await Promise.all([readingApi.article(readingId.value), readingApi.grammar(readingId.value)]) }
+  try {
+    const [article, content, ads] = await Promise.all([
+      readingApi.article(readingId.value),
+      readingApi.grammar(readingId.value),
+      readingApi.rewardedHintConfig().catch(() => null),
+    ])
+    apiArticle.value = article
+    grammarContent.value = content
+    adSettings.value = ads || adSettings.value
+    grammarAdVisible.value = Boolean(adSettings.value.grammarAdsEnabled && adSettings.value.grammarAdUnitId)
+  }
   catch (failure) { error.value = failure.message }
 }
 </script>
+
+<style scoped>
+.study-ad-slot{margin:36rpx 0 24rpx;overflow:hidden;border-radius:18rpx}
+</style>
