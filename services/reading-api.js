@@ -3,6 +3,7 @@ import { API_BASE_URL } from '../config/api.js'
 import { logApiFailure, publicApiErrorMessage } from './api-error.js'
 
 const feedbackAccessKey = 'readEnglishFeedbackAccessKeys'
+const visitorKeyStorage = 'readEnglishVisitorKey'
 
 function savedFeedbackAccessKeys() {
   try {
@@ -17,13 +18,28 @@ function saveFeedbackAccessKey(key) {
   if (!keys.includes(key)) uni.setStorageSync(feedbackAccessKey, [...keys, key])
 }
 
-function request(path, method = 'GET', data) {
+function getVisitorKey() {
+  try {
+    let key = uni.getStorageSync(visitorKeyStorage)
+    if (typeof key === 'string' && key.length >= 16) return key
+    key = 'wx-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)
+    uni.setStorageSync(visitorKeyStorage, key)
+    return key
+  } catch (_) { return '' }
+}
+
+function request(path, method = 'GET', data, options = {}) {
   return new Promise((resolve, reject) => {
+    const session = getAuthSession()
     uni.request({
       url: API_BASE_URL + '/api/v1' + path,
       method,
       data,
-      header: { Accept: 'application/json', ...(getAuthSession()?.token ? { Authorization: 'Bearer ' + getAuthSession().token } : {}) },
+      header: {
+        Accept: 'application/json',
+        ...(session?.token ? { Authorization: 'Bearer ' + session.token } : {}),
+        ...(options.trackView ? { 'X-Visitor-Key': getVisitorKey() } : {})
+      },
       success(response) {
         if (response.statusCode >= 200 && response.statusCode < 300) resolve(response.data)
         else {
@@ -46,20 +62,20 @@ export const readingApi = {
     const query = '?kind=article&limit=20' + (level ? '&level=' + encodeURIComponent(level) : '') + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')
     return request('/reading-items' + query)
   },
-  article(id) { return request('/reading-items/' + encodeURIComponent(id)) },
+  article(id) { return request('/reading-items/' + encodeURIComponent(id), 'GET', undefined, {trackView:true}) },
   series(cursor) { return request('/series?limit=20' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')) },
-  seriesDetail(id) { return request('/series/' + encodeURIComponent(id)) },
+  seriesDetail(id) { return request('/series/' + encodeURIComponent(id), 'GET', undefined, {trackView:true}) },
   words(id) { return request('/reading-items/' + encodeURIComponent(id) + '/words') },
-  grammar(id) { return request('/reading-items/' + encodeURIComponent(id) + '/grammar-analysis') },
+  grammar(id) { return request('/reading-items/' + encodeURIComponent(id) + '/grammar-analysis', 'GET', undefined, {trackView:true}) },
   questions(id) { return request('/reading-items/' + encodeURIComponent(id) + '/questions') },
-  word(id) { return request('/words/' + encodeURIComponent(id)) },
+  word(id) { return request('/words/' + encodeURIComponent(id), 'GET', undefined, {trackView:true}) },
   dailyWords() { return request('/daily-words/today') },
   grammarLevels() { return request('/grammar-levels') },
   grammarLessons(cursor) { return request('/grammar-lessons?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')) },
-  grammarLesson(id) { return request('/grammar-lessons/' + encodeURIComponent(id)) },
+  grammarLesson(id) { return request('/grammar-lessons/' + encodeURIComponent(id), 'GET', undefined, {trackView:true}) },
   grammarQuestions(id) { return request('/grammar-lessons/' + encodeURIComponent(id) + '/questions') },
   puzzleSets(cursor) { return request('/puzzle-sets?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')) },
-  puzzleSet(id) { return request('/puzzle-sets/' + encodeURIComponent(id)) },
+  puzzleSet(id) { return request('/puzzle-sets/' + encodeURIComponent(id), 'GET', undefined, {trackView:true}) },
   checkPuzzleSentence(id, tokenIds) { return request('/puzzle-sentences/' + encodeURIComponent(id) + '/check', 'POST', {tokenIds}) },
   rewardedHintConfig() {
     return request(getAuthSession()?.token ? '/me/rewarded-hint-config' : '/rewarded-hint-config')
