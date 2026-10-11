@@ -3,7 +3,7 @@
     <view class="hint-dialog">
       <view class="hint-dialog-head"><text class="hint-title">{{ model.title }}</text><text class="hint-close" @tap="$emit('close')">×</text></view>
       <text class="hint-answer">{{ model.answer }}</text>
-      <text class="hint-countdown">答案将自动关闭</text>
+      <text class="hint-countdown">{{ model.secondsRemaining }} 秒后自动关闭</text>
     </view>
   </view>
 </template>

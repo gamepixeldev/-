@@ -12,7 +12,8 @@ export function useRewardedHint() {
   const answerModal = ref({visible:false,title:'',answer:''})
 
   function closeAnswer() {
-    clearTimeout(answerTimer)
+    clearInterval(answerTimer)
+    answerTimer = null
     answerModal.value = {...answerModal.value,visible:false}
   }
 
@@ -32,9 +33,17 @@ export function useRewardedHint() {
 
   function reveal(hint, config) {
     if (!active || !hint || !hint.isCurrent()) return
-    answerModal.value = {visible:true,title:hint.title,answer:String(hint.answer || '')}
-    clearTimeout(answerTimer)
-    answerTimer = setTimeout(closeAnswer, config.answerSeconds * 1000)
+    const answerSeconds = Math.max(1, Number(config.answerSeconds) || 3)
+    answerModal.value = {visible:true,title:hint.title,answer:String(hint.answer || ''),secondsRemaining:answerSeconds}
+    clearInterval(answerTimer)
+    answerTimer = setInterval(() => {
+      const secondsRemaining = Number(answerModal.value.secondsRemaining) - 1
+      if (secondsRemaining <= 0) {
+        closeAnswer()
+        return
+      }
+      answerModal.value = {...answerModal.value,secondsRemaining}
+    }, 1000)
   }
 
   async function finish(result) {
@@ -87,6 +96,6 @@ export function useRewardedHint() {
       if (active) uni.showToast({title:error.message || '提示暂不可用，请稍后重试',icon:'none'})
     }
   }
-  onUnmounted(() => { active = false; pending = null; clearTimeout(answerTimer) })
+  onUnmounted(() => { active = false; pending = null; clearInterval(answerTimer) })
   return { request, prepare, answerModal, closeAnswer }
 }
