@@ -1,6 +1,7 @@
 <template>
   <StudyLayout v-if="ready" title="拼写练习" immersive :step="apiWordPosition+1" :total="apiWordIds.length" :toast="toastMessage" :back-action="exitSpelling">
-    <view class="page spell-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width:progressPercent + '%'}"></view></view></view><view class="spell-prompt"><text class="eyebrow">根据中文释义拼出单词</text><view v-if="currentWord.senses?.length" class="spell-senses"><text v-for="(sense,index) in currentWord.senses" :key="index">{{ sense.partOfSpeech }}　{{ sense.meaning }}</text></view><text v-else class="spell-meaning">{{ currentWord.pos }}　{{ currentWord.meaning }}</text><text class="hint-link" @tap="requestAnswerHint">需要提示？</text></view><view class="card spelling-card"><view class="letter-slots"><view v-for="(letter,i) in slots" :key="i" class="letter-slot" :class="{'answer-correct':checked && letter === currentWord.word.toLowerCase()[i],'answer-wrong':checked && letter !== currentWord.word.toLowerCase()[i]}" @tap="removeLetter(i)">{{ letter || '' }}</view></view><view class="letter-bank"><button v-for="(letter,i) in letterBank" :key="i" class="letter-key" :disabled="usedLetters.includes(i) || answered" @tap="addLetter(i)">{{ letter }}</button></view><view v-if="checked" class="explanation" :class="{'feedback-wrong':!correct}"><text class="explanation-title">{{ correct ? (from === 'worddetail' ? '拼写正确，本词已学完！' : '拼写正确！') : '标红的字母位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ currentWord.word }}　{{ currentWord.meaning }}</text></view></view><view class="bottom-action"><button class="primary-button" @tap="checkOrNext">{{ actionLabel }}</button></view></view>
+    <view class="page spell-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width:progressPercent + '%'}"></view></view></view><view class="spell-prompt"><text class="eyebrow">根据中文释义拼出单词</text><view v-if="currentWord.senses?.length" class="spell-senses"><text v-for="(sense,index) in currentWord.senses" :key="index">{{ sense.partOfSpeech }}　{{ sense.meaning }}</text></view><text v-else class="spell-meaning">{{ currentWord.pos }}　{{ currentWord.meaning }}</text><text class="hint-link" @tap="requestAnswerHint">需要提示？</text></view><view class="card spelling-card"><view class="letter-slots"><view v-for="(letter,i) in slots" :key="i" class="letter-slot" :class="{'answer-correct':checked && positions[i],'answer-wrong':checked && !positions[i]}" @tap="removeLetter(i)">{{ letter || '' }}</view></view><view class="letter-bank"><button v-for="(letter,i) in letterBank" :key="i" class="letter-key" :disabled="usedLetters.includes(i) || answered" @tap="addLetter(i)">{{ letter }}</button></view><view v-if="checked" class="explanation" :class="{'feedback-wrong':!correct}"><text class="explanation-title">{{ correct ? (from === 'worddetail' ? '拼写正确，本词已学完！' : '拼写正确！') : '标红的字母位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ currentWord.word }}　{{ currentWord.meaning }}</text></view></view><view class="bottom-action"><button class="primary-button" @tap="checkOrNext">{{ actionLabel }}</button></view></view>
+    <RewardedHintAnswer :model="answerModal" @close="closeAnswerModal" />
   </StudyLayout>
   <StudyLayout v-else title="拼写练习"><view class="page"><view class="card word-empty"><text class="card-title">{{ loadError || '正在加载单词…' }}</text></view></view></StudyLayout>
 </template>
@@ -13,6 +14,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { finishWordStudyStep } from '../../features/vocab/word-navigation.js'
 import { useRewardedHint } from '../../composables/useRewardedHint.js'
+import RewardedHintAnswer from '../../components/RewardedHintAnswer.vue'
 import { readingApi } from '../../services/reading-api.js'
 import { completeWordOnServer, requireStudyLogin } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
@@ -33,6 +35,7 @@ const usedLetters = ref([])
 const answered = ref(false)
 const checked = ref(false)
 const correct = ref(false)
+const positions = ref([])
 const toastMessage = ref('')
 const savingWord = ref(false)
 const attemptId = ref('')
@@ -47,9 +50,10 @@ const actionLabel = computed(() => {
   }
   return apiWordPosition.value < apiWordIds.value.length - 1 ? '下一个单词' : '完成今日拼写'
 })
-const { request } = useRewardedHint()
+const { request, prepare: prepareHintConfig, answerModal, closeAnswer: closeAnswerModal } = useRewardedHint()
 let toastTimer
 onLoad(options => {
+  prepareHintConfig().catch(() => {})
   if (!['today','worddetail'].includes(options.from)) { uni.switchTab({url:'/pages/vocab/index'}); return }
   from.value = options.from
   dailyStudy.value = options.study === 'daily'
@@ -63,14 +67,19 @@ onLoad(options => {
 })
 onUnmounted(() => clearTimeout(toastTimer))
 function toast(message) { toastMessage.value = message; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastMessage.value = '' },1800) }
-function setupSpell() { const answer = currentWord.value.word.toLowerCase(); slots.value = Array(answer.length).fill(''); letterBank.value = answer.split('').sort(() => Math.random() - .5); usedLetters.value = []; answered.value = false; correct.value = false; checked.value = false; attemptId.value = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) }
+function setupSpell() { const letters = [...String(apiWord.value?.headword || '').toLowerCase()]; slots.value = Array(letters.length).fill(''); letterBank.value = letters.sort(() => Math.random() - .5); usedLetters.value = []; answered.value = false; correct.value = false; checked.value = false; positions.value = []; attemptId.value = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) }
 function addLetter(index) { if (usedLetters.value.includes(index) || answered.value) return; const empty = slots.value.indexOf(''); if (empty < 0) return; slots.value[empty] = letterBank.value[index]; usedLetters.value.push(index); checked.value = false }
 function removeLetter(index) { if (answered.value || !slots.value[index]) return; const letter = slots.value[index]; const bankIndex = letterBank.value.findIndex((entry,i) => entry === letter && usedLetters.value.includes(i)); if (bankIndex >= 0) usedLetters.value = usedLetters.value.filter(i => i !== bankIndex); slots.value[index] = ''; checked.value = false }
 async function checkOrNext() {
   if (savingWord.value) return
   if (!answered.value) {
     if (slots.value.includes('')) { toast('请先填完所有字母'); return }
-    correct.value = slots.value.join('') === currentWord.value.word.toLowerCase()
+    try {
+      const answer = String(apiWord.value.headword || '').toLowerCase()
+      const typed = slots.value.join('').toLowerCase()
+      correct.value = typed === answer
+      positions.value = [...typed].map((letter,index) => letter === [...answer][index])
+    } catch (error) { toast(error.message || '检查失败，请重试'); return }
     checked.value = true
     if (correct.value && from.value === 'worddetail') {
       if (!requireStudyLogin(checkOrNext)) return
@@ -98,12 +107,12 @@ async function checkOrNext() {
   if (from.value === 'today') {
     const nextPosition = apiWordPosition.value + 1
     if (nextPosition < apiWordIds.value.length) {
-      try { apiWord.value = await readingApi.word(apiWordIds.value[nextPosition]); apiWordPosition.value = nextPosition; setupSpell() }
+      try { apiWordId.value = apiWordIds.value[nextPosition]; apiWord.value = await readingApi.word(apiWordId.value); apiWordPosition.value = nextPosition; setupSpell() }
       catch (error) { toast(error.message || '下一个单词加载失败') }
     } else { toast('拼写练习完成'); uni.navigateBack({fail:() => uni.switchTab({url:'/pages/vocab/index'})}) }
     return
   }
 }
 function exitSpelling() { if (from.value === 'worddetail') finishWordStudyStep(); else uni.navigateBack({fail:() => uni.switchTab({url:'/pages/vocab/index'})}) }
-function requestAnswerHint() { const word = currentWord.value.word; request({kind:'spell',answer:word,isCurrent:() => currentWord.value.word === word}) }
+function requestAnswerHint() { request({kind:'spell',answer:currentWord.value.word,isCurrent:() => Boolean(apiWord.value)}) }
 </script>

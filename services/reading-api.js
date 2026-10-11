@@ -1,5 +1,6 @@
 import { getAuthSession } from './auth.js'
 import { API_BASE_URL } from '../config/api.js'
+import { logApiFailure, publicApiErrorMessage } from './api-error.js'
 
 const feedbackAccessKey = 'readEnglishFeedbackAccessKeys'
 
@@ -25,9 +26,16 @@ function request(path, method = 'GET', data) {
       header: { Accept: 'application/json', ...(getAuthSession()?.token ? { Authorization: 'Bearer ' + getAuthSession().token } : {}) },
       success(response) {
         if (response.statusCode >= 200 && response.statusCode < 300) resolve(response.data)
-        else reject(new Error(response.data?.error?.message || response.data?.message || Object.values(response.data?.errors || {})[0]?.[0] || `请求失败（${response.statusCode}）`))
+        else {
+          const detail = response.data?.error?.message || response.data?.message || Object.values(response.data?.errors || {})[0]?.[0] || ''
+          logApiFailure({ method, url: API_BASE_URL + '/api/v1' + path, statusCode: response.statusCode, detail })
+          reject(new Error(publicApiErrorMessage(response.statusCode)))
+        }
       },
-      fail(error) { reject(new Error(error.errMsg || '网络连接失败')) }
+      fail(error) {
+        logApiFailure({ method, url: API_BASE_URL + '/api/v1' + path, detail: error.errMsg || 'network failure' })
+        reject(new Error('网络连接失败，请检查网络后重试'))
+      }
     })
   })
 }
@@ -53,7 +61,9 @@ export const readingApi = {
   puzzleSets(cursor) { return request('/puzzle-sets?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')) },
   puzzleSet(id) { return request('/puzzle-sets/' + encodeURIComponent(id)) },
   checkPuzzleSentence(id, tokenIds) { return request('/puzzle-sentences/' + encodeURIComponent(id) + '/check', 'POST', {tokenIds}) },
-  puzzleHint(id) { return request('/puzzle-sentences/' + encodeURIComponent(id) + '/hint') },
+  rewardedHintConfig() {
+    return request(getAuthSession()?.token ? '/me/rewarded-hint-config' : '/rewarded-hint-config')
+  },
   async submitFeedback(payload) {
     const result = await request('/feedback', 'POST', payload)
     saveFeedbackAccessKey(result.accessToken)
