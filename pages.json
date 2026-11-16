@@ -4,7 +4,7 @@
 			"path": "pages/index/index",
 			"style": {
 				"navigationStyle": "custom",
-				"navigationBarTitleText": "读句 English"
+				"navigationBarTitleText": "去学英语鸭"
 			}
 		},
 		{"path":"pages/reading/index","style":{"navigationStyle":"custom","navigationBarTitleText":"精读"}},
