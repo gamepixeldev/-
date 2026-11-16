@@ -25,10 +25,11 @@
 </template>
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { onHide, onLoad, onShow } from '@dcloudio/uni-app'
+import { onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { readingApi } from '../../services/reading-api.js'
 import { readingVisual } from '../../features/reading/reading-visual.js'
+import { setReadingTabBarTheme } from '../../utils/reading-tabbar-theme.js'
 
 const shelf = ref('easy')
 const filter = ref('全部')
@@ -44,26 +45,68 @@ const loadError = ref('')
 const seriesError = ref('')
 const filteredArticles = computed(() => apiArticles.value)
 let requestVersion = 0
+let seriesVersion = 0
+let levelsVersion = 0
 
-onLoad(async () => {
+async function refreshLevels() {
+  const version = ++levelsVersion
   try {
     const result = await readingApi.levels()
+    if (version !== levelsVersion) return
     readingLevels.value = (result.items || []).map(item => item.value)
-  } catch (error) {
-    loadError.value = error.message
-  }
-  reload()
-})
+  } catch (_) {}
+}
 function reload() { requestVersion++; apiArticles.value = []; nextCursor.value = null; loadError.value = ''; loading.value = false; loadMore(true) }
 function setFilter(option) { if (filter.value === option) return; filter.value = option; reload() }
+async function refreshArticles() {
+  const version = ++requestVersion
+  const level = filter.value === '全部' ? '' : filter.value
+  const previousCount = apiArticles.value.length
+  const items = []
+  let cursor = null
+  loading.value = true
+  loadError.value = ''
+  try {
+    do {
+      const result = await readingApi.articles(cursor, level)
+      if (version !== requestVersion) return
+      items.push(...(result.items || []))
+      cursor = result.nextCursor || null
+    } while (cursor && items.length < previousCount)
+    apiArticles.value = items
+    nextCursor.value = cursor
+  } catch (error) { if (version === requestVersion) loadError.value = error.message }
+  finally { if (version === requestVersion) loading.value = false }
+}
+async function refreshSeries() {
+  const version = ++seriesVersion
+  const previousCount = apiSeries.value.length
+  const items = []
+  let cursor = null
+  seriesLoading.value = true
+  seriesError.value = ''
+  try {
+    do {
+      const result = await readingApi.series(cursor)
+      if (version !== seriesVersion) return
+      items.push(...(result.items || []))
+      cursor = result.nextCursor || null
+    } while (cursor && items.length < previousCount)
+    const themes = ['theme-blue', 'theme-gold', 'theme-green', 'theme-purple']
+    apiSeries.value = items.map((item,index) => ({...item,theme:themes[index % themes.length],icon:'✦'}))
+    seriesCursor.value = cursor
+  } catch (error) { if (version === seriesVersion) seriesError.value = error.message }
+  finally { if (version === seriesVersion) seriesLoading.value = false }
+}
 async function loadSeries(reset = false) {
   if (seriesLoading.value) return
+  const version = ++seriesVersion
   if (reset) { apiSeries.value = []; seriesCursor.value = null }
   if (!reset && !seriesCursor.value && apiSeries.value.length) return
   seriesLoading.value = true; seriesError.value = ''
-  try { const result = await readingApi.series(seriesCursor.value); const themes=['theme-blue','theme-gold','theme-green','theme-purple']; apiSeries.value = [...apiSeries.value, ...(result.items || []).map((item,index)=>({...item,theme:themes[(apiSeries.value.length+index)%themes.length],icon:'✦'}))]; seriesCursor.value = result.nextCursor || null }
-  catch (error) { seriesError.value = error.message }
-  finally { seriesLoading.value = false }
+  try { const result = await readingApi.series(seriesCursor.value); if (version !== seriesVersion) return; const themes=['theme-blue','theme-gold','theme-green','theme-purple']; apiSeries.value = [...apiSeries.value, ...(result.items || []).map((item,index)=>({...item,theme:themes[(apiSeries.value.length+index)%themes.length],icon:'✦'}))]; seriesCursor.value = result.nextCursor || null }
+  catch (error) { if (version === seriesVersion) seriesError.value = error.message }
+  finally { if (version === seriesVersion) seriesLoading.value = false }
 }
 async function loadMore(initial = false) {
   if (shelf.value === 'mag') { await loadSeries(initial); return }
@@ -81,27 +124,8 @@ async function loadMore(initial = false) {
 }
 function openArticle(article) { uni.navigateTo({url:'/pages/reading/article?id=' + encodeURIComponent(article.id)}) }
 function openSeries(series) { uni.navigateTo({url:'/pages/reading/series?id=' + encodeURIComponent(series.id)}) }
-watch(shelf, value => { setReadingTabBarTheme(value === 'mag'); if (value === 'mag' && apiSeries.value.length === 0) loadSeries() })
-onShow(() => setReadingTabBarTheme(shelf.value === 'mag'))
-onHide(() => setReadingTabBarTheme(false))
-function setReadingTabBarTheme(warm) {
-  try {
-    const items = [
-      ['home-active.png','home-active-warm.png'],
-      ['reading-active.png','reading-active-warm.png'],
-      ['grammar-active.png','grammar-active-warm.png'],
-      ['vocab-active.png','vocab-active-warm.png'],
-      ['puzzle-active.png','puzzle-active-warm.png']
-    ]
-    items.forEach(([normalIcon,warmIcon],index) => uni.setTabBarItem({
-      index,
-      selectedIconPath:'/static/tabbar/' + (warm ? warmIcon : normalIcon)
-    }))
-    uni.setTabBarStyle(warm
-      ? { backgroundColor:'#FBF1DF', color:'#A68E7E', selectedColor:'#8A4A2D', borderStyle:'white' }
-      : { backgroundColor:'#FFFFFF', color:'#8C98A9', selectedColor:'#3978EF', borderStyle:'white' })
-  } catch (_) {}
-}
+watch(shelf, value => { setReadingTabBarTheme(value === 'mag', 'pages/reading/index'); if (value === 'mag') refreshSeries(); else refreshArticles() })
+onShow(() => { setReadingTabBarTheme(shelf.value === 'mag', 'pages/reading/index'); refreshLevels(); if (shelf.value === 'mag') refreshSeries(); else refreshArticles() })
 </script>
 
 <style scoped>

@@ -15,6 +15,7 @@ import StudyLayout from '../../components/StudyLayout.vue'
 import { refreshStudyProgress, serverRecentItems } from '../../services/study-progress-api.js'
 import { openRecentItem, recentIcon, recentTone } from '../../features/recent/recent-navigation.js'
 import { readingApi } from '../../services/reading-api.js'
+import { setReadingTabBarTheme } from '../../utils/reading-tabbar-theme.js'
 import { readingVisual } from '../../features/reading/reading-visual.js'
 import { getCurrentUser } from '../../services/auth.js'
 
@@ -26,7 +27,7 @@ const homeRecentItems = computed(() => recentItems.value)
 function hasCoverCard(item) { return ['apiArticle','externalArticle','apiGrammar','apiPuzzle'].includes(item.type) }
 function coverGlyph(item) { const first = [...String(item.title || '').trim()][0] || '学'; return /^[a-z]$/i.test(first) ? first.toUpperCase() : first }
 function syncFeedbackUnreadCount(count) { feedbackUnreadCount.value = Number(count) || 0 }
-onShow(() => { const nextUser = getCurrentUser(); if (JSON.stringify(currentUser.value) !== JSON.stringify(nextUser)) currentUser.value = nextUser; recentItems.value = serverRecentItems(); readingApi.feedbackHistory(1, false).then(result => syncFeedbackUnreadCount(result.unreadCount)).catch(() => {}); if (currentUser.value) refreshStudyProgress().then(data => { recentItems.value = serverRecentItems(data) }).catch(() => {}); readingApi.articles().then(result => { featuredArticle.value = result.items?.[0] || null }).catch(() => { featuredArticle.value = null }) })
+onShow(() => { setReadingTabBarTheme(false, 'pages/index/index'); const nextUser = getCurrentUser(); if (JSON.stringify(currentUser.value) !== JSON.stringify(nextUser)) currentUser.value = nextUser; recentItems.value = serverRecentItems(); readingApi.feedbackHistory(1, false).then(result => syncFeedbackUnreadCount(result.unreadCount)).catch(() => {}); if (currentUser.value) refreshStudyProgress().then(data => { recentItems.value = serverRecentItems(data) }).catch(() => {}); readingApi.articles().then(result => { featuredArticle.value = result.items?.[0] || null }).catch(() => { featuredArticle.value = null }) })
 uni.$on('readEnglishFeedbackUpdate', syncFeedbackUnreadCount)
 onUnmounted(() => uni.$off('readEnglishFeedbackUpdate', syncFeedbackUnreadCount))
 const tabPaths = new Set(['/pages/reading/index','/pages/grammar/index','/pages/vocab/index','/pages/puzzle/index'])

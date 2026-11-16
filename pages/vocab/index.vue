@@ -47,6 +47,7 @@
 	import StudyLayout from '../../components/StudyLayout.vue'
 	import { localDayKey } from '../../utils/local-date.js'
 	import { readingApi } from '../../services/reading-api.js'
+	import { setReadingTabBarTheme } from '../../utils/reading-tabbar-theme.js'
 	import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, serverRecentItems } from '../../services/study-progress-api.js'
 
 	const todayKey = ref(localDayKey())
@@ -68,6 +69,7 @@
 	const recentWords = computed(() => recentItems.value.filter(item => item.type === 'apiWord').slice(0, 5))
 
 	onShow(async () => {
+		setReadingTabBarTheme(false, 'pages/vocab/index')
 		const day = localDayKey()
 		if (todayKey.value !== day) { todayWords.value = []; todayLoaded.value = false }
 		todayKey.value = day

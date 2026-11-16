@@ -12,6 +12,7 @@ import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { readingApi } from '../../services/reading-api.js'
+import { setReadingTabBarTheme } from '../../utils/reading-tabbar-theme.js'
 
 const selectedFilter = ref('全部')
 const grammarLevels = ref([])
@@ -19,6 +20,7 @@ const filters = computed(() => ['全部', ...grammarLevels.value])
 const lessons = ref([])
 const visibleGrammar = computed(() => lessons.value.filter(item => selectedFilter.value === '全部' || item.level === selectedFilter.value))
 onShow(async () => {
+  setReadingTabBarTheme(false, 'pages/grammar/index')
   try {
     const levelResult = await readingApi.grammarLevels().catch(() => ({items:[]}))
     grammarLevels.value = (levelResult.items || []).map(level => level.value)

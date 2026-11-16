@@ -19,6 +19,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { readingApi } from '../../services/reading-api.js'
+import { setReadingTabBarTheme } from '../../utils/reading-tabbar-theme.js'
 import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, savePuzzleOnServer, serverRecentItems } from '../../services/study-progress-api.js'
 import StudyLayout from '../../components/StudyLayout.vue'
 
@@ -36,6 +37,7 @@ const pagedPuzzleSets = computed(() => visiblePuzzleSets.value.slice(0,pageSize.
 const resumablePuzzle = computed(() => puzzleSets.value.map(set => ({...set,...progressFor(set)})).filter(set => set.cursor > 0 && set.cursor < set.sentenceCount && !set.completed).sort((a,b) => b.updatedAt - a.updatedAt)[0] || null)
 
 onShow(async () => {
+  setReadingTabBarTheme(false, 'pages/puzzle/index')
   loadPuzzleSets()
   refreshStudyProgress().then(data => { progress.value = data?.puzzles || {}; recentItems.value = serverRecentItems(data) }).catch(() => {})
 })
