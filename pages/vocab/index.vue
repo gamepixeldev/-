@@ -21,6 +21,7 @@
 					@tap="openTodayWord">{{ completedCount === todayWords.length && todayWords.length ? '再学一遍今日单词' : completedCount ? '继续今日学习' : '开始今日学习' }}</button><text
 					class="today-spell-link" @tap="beginTodaySpelling">直接拼写　›</text></template>
 			</view>
+			<view class="card favorite-entry" @tap="openSearch"><text class="shortcut-symbol">⌕</text><view class="favorite-entry-copy"><text class="shortcut-title">查找单词</text><text class="shortcut-meta">搜索单词与释义</text></view><text class="shortcut-arrow">›</text></view>
 			<view class="card favorite-entry" @tap="openFavorites"><text class="shortcut-symbol shortcut-star">★</text>
 				<view class="favorite-entry-copy"><text class="shortcut-title">我的收藏</text><text
 						class="shortcut-meta">已收藏 {{ favorites.length }} 个单词</text></view><text
@@ -49,6 +50,7 @@
 	import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, serverRecentItems } from '../../services/study-progress-api.js'
 
 	const todayKey = ref(localDayKey())
+	function openSearch() { uni.navigateTo({url:'/pages/vocab/search'}) }
 	const todayWords = ref([])
 	const todayLoading = ref(false)
 	const todayLoaded = ref(false)

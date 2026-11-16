@@ -69,6 +69,7 @@ export const readingApi = {
   grammar(id) { return request('/reading-items/' + encodeURIComponent(id) + '/grammar-analysis', 'GET', undefined, {trackView:true}) },
   questions(id) { return request('/reading-items/' + encodeURIComponent(id) + '/questions') },
   word(id) { return request('/words/' + encodeURIComponent(id), 'GET', undefined, {trackView:true}) },
+  searchWords(query = '', page = 1) { return request('/words?q=' + encodeURIComponent(query) + '&page=' + page) },
   dailyWords() { return request('/daily-words/today') },
   grammarLevels() { return request('/grammar-levels') },
   grammarLessons(cursor) { return request('/grammar-lessons?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')) },

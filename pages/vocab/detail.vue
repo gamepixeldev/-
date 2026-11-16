@@ -1,7 +1,7 @@
 <template>
   <StudyLayout v-if="ready && apiWord" title="单词详解">
     <view class="page word-detail-page" :class="{'has-fixed-action': !readOnly}"><view class="word-hero"><view class="word-hero-top"><view class="word-source"><text class="eyebrow">{{ dailyStudy ? '今日单词' : readingId ? '本文重点词汇' : '单词详解' }}</text><text v-if="apiWordIds.length" class="word-source-progress">{{ apiWordPosition + 1 }}/{{ apiWordIds.length }}</text></view><text class="favorite-toggle" :class="{active:isFavorite}" @tap="toggleFavorite">{{ isFavorite ? '★' : '☆' }}</text></view><text class="word-display">{{ currentWord.word }}</text><view class="pronounce-row"><text class="pronunciation">{{ currentWord.ipa }}</text></view><view class="word-badges"><text v-if="!currentWord.senses?.length" class="tag">{{ currentWord.pos }}</text><text v-if="currentWord.frequency" class="tag">{{ currentWord.frequency }}</text><text v-if="dailyStudy && isLearned && !isTodayDone" class="tag prior-learned-tag">曾学过 · 今日待练</text><text v-else-if="isLearned" class="tag learned-tag">✓ 已学完</text></view><view v-if="currentWord.senses?.length" class="word-senses"><view v-for="(sense,index) in currentWord.senses" :key="index" class="word-sense"><text class="sense-pos">{{ sense.partOfSpeech || '释义' }}</text><text class="meaning">{{ sense.meaning }}</text></view></view><text v-else class="meaning">{{ currentWord.meaning }}</text></view><view v-if="content.type === 'officialAccount'" class="card source-card"><text class="detail-label">公众号文章</text><text class="card-title">{{ content.title || '查看关联的公众号文章' }}</text><text class="card-sub">{{ content.summary || '词汇详解内容来自关联的公众号文章。' }}</text><button class="source-button" @tap="openOfficialArticle(content)">阅读公众号原文</button></view><rich-text v-else class="word-detail-content" :nodes="content.html" /><view class="detail-feedback"><FeedbackEntry target-type="word" :target-id="apiWord.id" :target-title="currentWord.word" /></view></view>
-    <template v-if="!readOnly" #fixed-action><view class="fixed-word-action"><button class="primary-button" @tap="beginSpelling">下一步 · 拼写练习</button></view></template>
+    <template v-if="!readOnly || searchEntry" #fixed-action><view class="fixed-word-action"><button class="primary-button" @tap="beginSpelling">{{ searchEntry ? '学习这个单词' : '下一步 · 拼写练习' }}</button></view></template>
   </StudyLayout>
   <StudyLayout v-else title="单词详解"><view class="page"><view class="card word-empty"><text class="card-title">{{ loadError || '正在加载单词…' }}</text></view></view></StudyLayout>
 </template>
@@ -17,6 +17,7 @@ defineOptions({ inheritAttrs: false })
 const ready = ref(false)
 const loadError = ref('')
 const readOnly = ref(false)
+const searchEntry = ref(false)
 const dailyStudy = ref(false)
 const studyDate = ref('')
 const apiWord = ref(null)
@@ -24,7 +25,8 @@ const readingId = ref('')
 const apiWordIds = ref([])
 const apiWordPosition = ref(0)
 onLoad(options => {
-  readOnly.value = options.readonly === '1'
+  searchEntry.value = options.from === 'search'
+  readOnly.value = options.readonly === '1' && !searchEntry.value
   dailyStudy.value = options.study === 'daily'
   studyDate.value = options.day || ''
   if (!options.apiWordId) { uni.switchTab({url:'/pages/vocab/index'}); return }
@@ -54,5 +56,5 @@ async function toggleFavorite() {
     return
   }
 }
-function beginSpelling() { uni.navigateTo({url:'/pages/vocab/spell?from=worddetail&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(apiWord.value.id)+'&apiWordIds='+encodeURIComponent(apiWordIds.value.join(','))+'&apiWordPosition='+apiWordPosition.value+(dailyStudy.value?'&study=daily&day='+encodeURIComponent(studyDate.value):'')}) }
+function beginSpelling() { if (!requireStudyLogin(beginSpelling)) return; uni.navigateTo({url:'/pages/vocab/spell?from=worddetail&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(apiWord.value.id)+'&apiWordIds='+encodeURIComponent(apiWordIds.value.join(','))+'&apiWordPosition='+apiWordPosition.value+(dailyStudy.value?'&study=daily&day='+encodeURIComponent(studyDate.value):'')}) }
 </script>
