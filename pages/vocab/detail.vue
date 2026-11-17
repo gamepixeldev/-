@@ -1,12 +1,12 @@
 <template>
-  <StudyLayout v-if="ready && apiWord" title="单词详解">
+  <StudyLayout v-if="ready && apiWord" title="单词详解" :scroll-top="scrollTop">
     <view class="page word-detail-page" :class="{'has-fixed-action': !readOnly}"><view class="word-hero"><view class="word-hero-top"><view class="word-source"><text class="eyebrow">{{ dailyStudy ? '今日单词' : readingId ? '本文重点词汇' : '单词详解' }}</text><text v-if="apiWordIds.length" class="word-source-progress">{{ apiWordPosition + 1 }}/{{ apiWordIds.length }}</text></view><text class="favorite-toggle" :class="{active:isFavorite}" @tap="toggleFavorite">{{ isFavorite ? '★' : '☆' }}</text></view><text class="word-display">{{ currentWord.word }}</text><view class="pronounce-row"><text class="pronunciation">{{ currentWord.ipa }}</text></view><view class="word-badges"><text v-if="!currentWord.senses?.length" class="tag">{{ currentWord.pos }}</text><text v-if="currentWord.frequency" class="tag">{{ currentWord.frequency }}</text><text v-if="dailyStudy && isLearned && !isTodayDone" class="tag prior-learned-tag">曾学过 · 今日待练</text><text v-else-if="isLearned" class="tag learned-tag">✓ 已学完</text></view><view v-if="currentWord.senses?.length" class="word-senses"><view v-for="(sense,index) in currentWord.senses" :key="index" class="word-sense"><text class="sense-pos">{{ sense.partOfSpeech || '释义' }}</text><text class="meaning">{{ sense.meaning }}</text></view></view><text v-else class="meaning">{{ currentWord.meaning }}</text></view><view v-if="content.type === 'officialAccount'" class="card source-card"><text class="detail-label">公众号文章</text><text class="card-title">{{ content.title || '查看关联的公众号文章' }}</text><text class="card-sub">{{ content.summary || '词汇详解内容来自关联的公众号文章。' }}</text><button class="source-button" @tap="openOfficialArticle(content)">阅读公众号原文</button></view><rich-text v-else class="word-detail-content" :nodes="content.html" /><view class="detail-feedback"><FeedbackEntry target-type="word" :target-id="apiWord.id" :target-title="currentWord.word" /></view></view>
     <template v-if="!readOnly || searchEntry" #fixed-action><view class="fixed-word-action"><button class="primary-button" @tap="beginSpelling">下一步 · 拼写练习</button></view></template>
   </StudyLayout>
   <StudyLayout v-else title="单词详解"><view class="page"><view class="card word-empty"><text class="card-title">{{ loadError || '正在加载单词…' }}</text></view></view></StudyLayout>
 </template>
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import FeedbackEntry from '../../components/FeedbackEntry.vue'
@@ -25,6 +25,7 @@ const apiWord = ref(null)
 const readingId = ref('')
 const apiWordIds = ref([])
 const apiWordPosition = ref(0)
+const scrollTop = ref(0)
 onLoad(options => {
   searchEntry.value = options.from === 'search'
   readOnly.value = options.readonly === '1' && !searchEntry.value
@@ -50,6 +51,8 @@ onShow(() => {
   if (next) {
     apiWordPosition.value = next.position
     apiWord.value = next.word
+    scrollTop.value = 1
+    nextTick(() => { scrollTop.value = 0 })
   }
   refreshStudyProgress().then(data => { favoriteApiIds.value = data?.favoriteWordIds || []; learnedApiIds.value = data?.wordIds || []; dailyApiIds.value = data?.dailyWordIdsByDate?.[studyDate.value] || [] }).catch(() => {})
 })
