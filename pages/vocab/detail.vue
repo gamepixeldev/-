@@ -11,7 +11,7 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import FeedbackEntry from '../../components/FeedbackEntry.vue'
 import { openOfficialArticle } from '../../utils/open-official-article.js'
-import { parseWordIds } from '../../features/vocab/word-route.js'
+import { consumePendingWord, parseWordIds } from '../../features/vocab/word-route.js'
 import { readingApi } from '../../services/reading-api.js'
 import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, setWordFavoriteOnServer } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
@@ -45,7 +45,14 @@ const dailyApiIds = ref(currentStudyProgress()?.dailyWordIdsByDate?.[studyDate.v
 const isFavorite = computed(() => Boolean(apiWord.value && favoriteApiIds.value.includes(Number(apiWord.value.id))))
 const isLearned = computed(() => Boolean(apiWord.value && learnedApiIds.value.includes(Number(apiWord.value.id))))
 const isTodayDone = computed(() => Boolean(apiWord.value && dailyApiIds.value.includes(Number(apiWord.value.id))))
-onShow(() => { refreshStudyProgress().then(data => { favoriteApiIds.value = data?.favoriteWordIds || []; learnedApiIds.value = data?.wordIds || []; dailyApiIds.value = data?.dailyWordIdsByDate?.[studyDate.value] || [] }).catch(() => {}) })
+onShow(() => {
+  const next = consumePendingWord()
+  if (next) {
+    apiWordPosition.value = next.position
+    apiWord.value = next.word
+  }
+  refreshStudyProgress().then(data => { favoriteApiIds.value = data?.favoriteWordIds || []; learnedApiIds.value = data?.wordIds || []; dailyApiIds.value = data?.dailyWordIdsByDate?.[studyDate.value] || [] }).catch(() => {})
+})
 async function toggleFavorite() {
   if (apiWord.value) {
     if (!requireStudyLogin(toggleFavorite)) return

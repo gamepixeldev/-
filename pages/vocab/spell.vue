@@ -13,7 +13,7 @@ import { computed, onUnmounted, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { finishWordStudyStep } from '../../features/vocab/word-navigation.js'
-import { parseWordIds } from '../../features/vocab/word-route.js'
+import { consumePendingWord, parseWordIds, setPendingWord } from '../../features/vocab/word-route.js'
 import { useRewardedHint } from '../../composables/useRewardedHint.js'
 import RewardedHintAnswer from '../../components/RewardedHintAnswer.vue'
 import { readingApi } from '../../services/reading-api.js'
@@ -98,10 +98,12 @@ async function checkOrNext() {
   if (from.value === 'worddetail') {
     const nextPosition = apiWordPosition.value + 1
     if (apiWordIds.value[nextPosition]) {
-      const query = 'readingId=' + encodeURIComponent(readingId.value) + '&apiWordId=' + encodeURIComponent(apiWordIds.value[nextPosition]) + '&apiWordIds=' + encodeURIComponent(apiWordIds.value.join(',')) + '&apiWordPosition=' + nextPosition + (dailyStudy.value ? '&study=daily&day=' + encodeURIComponent(studyDate.value) : '')
-      const url = '/pages/vocab/detail?' + query
-      const pages = getCurrentPages()
-      uni.navigateBack({delta:Math.min(2,pages.length-1),success:()=>setTimeout(()=>uni.navigateTo({url}),120),fail:()=>uni.redirectTo({url})})
+      savingWord.value = true
+      try {
+        const word = await readingApi.word(apiWordIds.value[nextPosition])
+        setPendingWord({ word, position: nextPosition })
+        uni.navigateBack({ delta: 1, fail: () => { consumePendingWord(); savingWord.value = false; toast('页面切换失败，请重试') } })
+      } catch (error) { savingWord.value = false; toast(error.message || '下一个单词加载失败') }
     } else finishWordStudyStep()
     return
   }
