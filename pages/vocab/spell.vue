@@ -13,6 +13,7 @@ import { computed, onUnmounted, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { finishWordStudyStep } from '../../features/vocab/word-navigation.js'
+import { parseWordIds } from '../../features/vocab/word-route.js'
 import { useRewardedHint } from '../../composables/useRewardedHint.js'
 import RewardedHintAnswer from '../../components/RewardedHintAnswer.vue'
 import { readingApi } from '../../services/reading-api.js'
@@ -60,7 +61,7 @@ onLoad(options => {
   studyDate.value = options.day || ''
   readingId.value = options.readingId || ''
   apiWordId.value = options.apiWordId || ''
-  apiWordIds.value = (options.apiWordIds || '').split(',').filter(Boolean)
+  apiWordIds.value = parseWordIds(options.apiWordIds)
   apiWordPosition.value = Math.max(0, Number(options.apiWordPosition || 0))
   if (!apiWordId.value) { uni.switchTab({url:'/pages/vocab/index'}); return }
   readingApi.word(apiWordId.value).then(word=>{apiWord.value=word;setupSpell();ready.value=true}).catch(error=>{loadError.value=error.message||'单词加载失败'})

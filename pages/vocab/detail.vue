@@ -11,6 +11,7 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import FeedbackEntry from '../../components/FeedbackEntry.vue'
 import { openOfficialArticle } from '../../utils/open-official-article.js'
+import { parseWordIds } from '../../features/vocab/word-route.js'
 import { readingApi } from '../../services/reading-api.js'
 import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, setWordFavoriteOnServer } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
@@ -31,7 +32,7 @@ onLoad(options => {
   studyDate.value = options.day || ''
   if (!options.apiWordId) { uni.switchTab({url:'/pages/vocab/index'}); return }
   readingId.value = options.readingId || ''
-  apiWordIds.value = (options.apiWordIds || '').split(',').filter(Boolean)
+  apiWordIds.value = parseWordIds(options.apiWordIds)
   apiWordPosition.value = Math.max(0, Number(options.apiWordPosition || 0))
   readingApi.word(options.apiWordId).then(word => { apiWord.value = word; ready.value = true })
     .catch(error => { loadError.value = error.message || '词条内容加载失败' })
