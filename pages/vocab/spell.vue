@@ -102,7 +102,8 @@ async function checkOrNext() {
       try {
         const word = await readingApi.word(apiWordIds.value[nextPosition])
         setPendingWord({ word, position: nextPosition })
-        uni.navigateBack({ delta: 1, fail: () => { consumePendingWord(); savingWord.value = false; toast('页面切换失败，请重试') } })
+        const query = 'readingId=' + encodeURIComponent(readingId.value) + '&apiWordId=' + encodeURIComponent(apiWordIds.value[nextPosition]) + '&apiWordIds=' + encodeURIComponent(apiWordIds.value.join(',')) + '&apiWordPosition=' + nextPosition + (dailyStudy.value ? '&study=daily&day=' + encodeURIComponent(studyDate.value) : '')
+        uni.redirectTo({ url: '/pages/vocab/detail?' + query, fail: () => { consumePendingWord(); savingWord.value = false; toast('页面切换失败，请重试') } })
       } catch (error) { savingWord.value = false; toast(error.message || '下一个单词加载失败') }
     } else finishWordStudyStep()
     return

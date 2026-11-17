@@ -6,7 +6,7 @@
   <StudyLayout v-else title="单词详解"><view class="page"><view class="card word-empty"><text class="card-title">{{ loadError || '正在加载单词…' }}</text></view></view></StudyLayout>
 </template>
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import FeedbackEntry from '../../components/FeedbackEntry.vue'
@@ -35,8 +35,14 @@ onLoad(options => {
   readingId.value = options.readingId || ''
   apiWordIds.value = parseWordIds(options.apiWordIds)
   apiWordPosition.value = Math.max(0, Number(options.apiWordPosition || 0))
-  readingApi.word(options.apiWordId).then(word => { apiWord.value = word; ready.value = true })
-    .catch(error => { loadError.value = error.message || '词条内容加载失败' })
+  const next = consumePendingWord()
+  if (next && String(next.word.id) === String(options.apiWordId)) {
+    apiWord.value = next.word
+    ready.value = true
+  } else {
+    readingApi.word(options.apiWordId).then(word => { apiWord.value = word; ready.value = true })
+      .catch(error => { loadError.value = error.message || '词条内容加载失败' })
+  }
 })
 const currentWord = computed(() => ({word:apiWord.value?.headword || '',ipa:apiWord.value?.ipa || '',pos:apiWord.value?.partOfSpeech || '',meaning:apiWord.value?.meaning || '',senses:apiWord.value?.senses || [],frequency:apiWord.value?.frequencyLabel || ''}))
 const content = computed(() => apiWord.value?.contentSource || {type:'richtext',html:''})
@@ -47,13 +53,6 @@ const isFavorite = computed(() => Boolean(apiWord.value && favoriteApiIds.value.
 const isLearned = computed(() => Boolean(apiWord.value && learnedApiIds.value.includes(Number(apiWord.value.id))))
 const isTodayDone = computed(() => Boolean(apiWord.value && dailyApiIds.value.includes(Number(apiWord.value.id))))
 onShow(() => {
-  const next = consumePendingWord()
-  if (next) {
-    apiWordPosition.value = next.position
-    apiWord.value = next.word
-    scrollTop.value = 1
-    nextTick(() => { scrollTop.value = 0 })
-  }
   refreshStudyProgress().then(data => { favoriteApiIds.value = data?.favoriteWordIds || []; learnedApiIds.value = data?.wordIds || []; dailyApiIds.value = data?.dailyWordIdsByDate?.[studyDate.value] || [] }).catch(() => {})
 })
 async function toggleFavorite() {
@@ -67,5 +66,5 @@ async function toggleFavorite() {
     return
   }
 }
-function beginSpelling() { if (!requireStudyLogin(beginSpelling)) return; uni.navigateTo({url:'/pages/vocab/spell?from=worddetail&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(apiWord.value.id)+'&apiWordIds='+encodeURIComponent(apiWordIds.value.join(','))+'&apiWordPosition='+apiWordPosition.value+(dailyStudy.value?'&study=daily&day='+encodeURIComponent(studyDate.value):'')}) }
+function beginSpelling() { if (!requireStudyLogin(beginSpelling)) return; uni.redirectTo({url:'/pages/vocab/spell?from=worddetail&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(apiWord.value.id)+'&apiWordIds='+encodeURIComponent(apiWordIds.value.join(','))+'&apiWordPosition='+apiWordPosition.value+(dailyStudy.value?'&study=daily&day='+encodeURIComponent(studyDate.value):''),fail:()=>uni.showToast({title:'页面切换失败，请重试',icon:'none'})}) }
 </script>
