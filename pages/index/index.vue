@@ -1,12 +1,12 @@
 <template>
-  <StudyLayout title="去学英语鸭" :show-back="false">
+  <StudyLayout title="去学英语鸭" :show-back="false" :scroll-into-view="guideAnchor">
     <template #leading><view class="home-account-entry" aria-label="我的" @tap="go('/pages/account/index')"><image v-if="currentUser?.avatarUrl" :src="currentUser.avatarUrl" class="home-account-avatar" mode="aspectFill" /><view v-else class="home-account-guest"><view class="guest-head"></view><view class="guest-shoulders"></view></view><view v-if="feedbackUnreadCount" class="home-feedback-badge"></view></view></template>
     <view class="page home-page"><view class="hero"><view class="hero-copy"><text class="eyebrow">READ · LEARN · GROW</text><text class="hero-title">把英语，读进生活里</text><text class="hero-sub">从一个故事开始，慢慢读懂英文。</text></view><view class="book-art"><text>读</text><text class="book-mark">READ</text></view><view class="hero-orb"></view></view>
-      <view class="section-head"><text class="section-title">学习模块</text></view><view class="module-grid"><view class="module-card module-blue" @tap="go('/pages/reading/index')"><text class="module-icon">▤</text><text class="module-name">精读</text><text class="module-desc">故事 · 词汇 · 阅读理解</text><text class="module-arrow">›</text></view><view class="module-card module-gold" @tap="go('/pages/vocab/index')"><text class="module-icon">Aa</text><text class="module-name">单词详解</text><text class="module-desc">释义 · 例句 · 拼写</text><text class="module-arrow">›</text></view><view class="module-card module-green" @tap="go('/pages/grammar/index')"><text class="module-icon">文</text><text class="module-name">语法学习</text><text class="module-desc">知识讲解 · 随堂练习</text><text class="module-arrow">›</text></view><view class="module-card module-purple" @tap="go('/pages/puzzle/index')"><text class="module-icon">拼</text><text class="module-name">拼句</text><text class="module-desc">理解语意 · 排列句子</text><text class="module-arrow">›</text></view></view>
+      <view id="guide-modules" class="section-head"><text class="section-title">学习模块</text></view><view class="module-grid"><view class="module-card module-blue" @tap="go('/pages/reading/index')"><text class="module-icon">▤</text><text class="module-name">精读</text><text class="module-desc">故事 · 词汇 · 阅读理解</text><text class="module-arrow">›</text></view><view class="module-card module-gold" @tap="go('/pages/vocab/index')"><text class="module-icon">Aa</text><text class="module-name">单词详解</text><text class="module-desc">释义 · 例句 · 拼写</text><text class="module-arrow">›</text></view><view class="module-card module-green" @tap="go('/pages/grammar/index')"><text class="module-icon">文</text><text class="module-name">语法学习</text><text class="module-desc">知识讲解 · 随堂练习</text><text class="module-arrow">›</text></view><view class="module-card module-purple" @tap="go('/pages/puzzle/index')"><text class="module-icon">拼</text><text class="module-name">拼句</text><text class="module-desc">理解语意 · 排列句子</text><text class="module-arrow">›</text></view></view>
       <view class="section-head"><text class="section-title">今天读点什么</text><text class="inline-link" @tap="go('/pages/reading/index')">全部文章　›</text></view><view v-if="featuredArticle" class="card recent-card" @tap="go('/pages/reading/article?id=' + encodeURIComponent(featuredArticle.id))"><view class="art-thumb art-blue"><image v-if="featuredArticle.coverUrl" class="article-cover-image" :src="featuredArticle.coverUrl" mode="aspectFill" /><text v-else>{{ readingVisual(featuredArticle).icon }}</text></view><view class="recent-copy"><text class="card-title">{{ featuredArticle.title }}</text><text class="card-sub">{{ featuredArticle.translation }} · {{ featuredArticle.rightsTypeLabel || '精读文章' }}</text><view class="tag-row"><text class="tag">{{ featuredArticle.level }}</text><text class="tag">约 {{ featuredArticle.minutes }} 分钟</text></view></view><text class="chevron">›</text></view><view v-else class="card recent-card" @tap="go('/pages/reading/index')"><text class="card-sub">去精读看看　›</text></view>
       <view class="section-head"><text class="section-title">最近学习</text><text class="inline-link" @tap="go('/pages/recent/index')">查看全部　›</text></view><view v-if="homeRecentItems.length" v-for="item in homeRecentItems.slice(0,3)" :key="item.key" class="card recent-line" @tap="openRecentItem(item)"><view v-if="hasCoverCard(item)" class="recent-cover" :class="'recent-cover-'+item.type"><image v-if="item.coverUrl" :src="item.coverUrl" mode="aspectFill" /><text v-else>{{ coverGlyph(item) }}</text></view><view v-else class="mini-icon" :class="recentTone(item.type)">{{ recentIcon(item.type) }}</view><view class="recent-copy"><text class="card-title">{{ item.title }}</text><text class="card-sub">{{ item.subtitle }}</text></view><text class="chevron">›</text></view><view v-else class="card recent-empty"><text class="card-title">暂无学习记录</text></view>
     </view>
-    <template #overlay><WelcomeGuide ref="welcomeGuide" @close="finishGuide" @navigate="go" @step-change="locateGuideTarget" /></template>
+    <template #overlay><WelcomeGuide ref="welcomeGuide" @close="finishGuide" @step-change="locateGuideTarget" /></template>
   </StudyLayout>
 </template>
 <script setup>
@@ -25,27 +25,34 @@ const recentItems = ref(serverRecentItems())
 const featuredArticle = ref(null)
 const currentUser = ref(getCurrentUser())
 const welcomeGuide = ref(null)
+const guideAnchor = ref('')
 const pageInstance = getCurrentInstance()
 let guideQueryVersion = 0
 function locateGuideTarget(step) {
   const version = ++guideQueryVersion
   const selector = ['.module-green', '.module-blue', '.module-gold', '.module-purple'][step]
-  nextTick(() => {
+  const queryTarget = (attempt = 0) => {
+    if (version !== guideQueryVersion) return
     try {
-      const height = uni.getWindowInfo ? uni.getWindowInfo().windowHeight : 0
-      if (!height) return
+      const size = uni.getWindowInfo ? uni.getWindowInfo() : { windowWidth: 375, windowHeight: 667 }
       uni.createSelectorQuery().in(pageInstance.proxy).select(selector).boundingClientRect(rect => {
-        if (version === guideQueryVersion) welcomeGuide.value?.setTarget(rect, height)
+        if (version !== guideQueryVersion) return
+        if ((!rect || rect.bottom <= 0 || rect.top >= size.windowHeight) && attempt < 3) {
+          setTimeout(() => queryTarget(attempt + 1), 120)
+          return
+        }
+        welcomeGuide.value?.setTarget(rect, size)
       }).exec()
-    } catch (_) { /* The guide still works as a centred card. */ }
-  })
+    } catch (_) { welcomeGuide.value?.setTarget(null, null) }
+  }
+  setTimeout(() => queryTarget(), 180)
 }
-function finishGuide() { try { uni.setStorageSync('readEnglishGuideSeen', true) } catch (_) {} }
+function finishGuide() { guideQueryVersion++; guideAnchor.value = ''; try { uni.setStorageSync('readEnglishGuideSeen', true) } catch (_) {} }
 function showGuideIfNeeded() {
   try {
     const requested = uni.getStorageSync('readEnglishGuideRequested')
     if (requested) uni.removeStorageSync('readEnglishGuideRequested')
-    if (requested || (!uni.getStorageSync('readEnglishGuideSeen') && !getCurrentUser())) nextTick(() => welcomeGuide.value?.open())
+    if (requested || (!uni.getStorageSync('readEnglishGuideSeen') && !getCurrentUser())) { guideAnchor.value = 'guide-modules'; nextTick(() => welcomeGuide.value?.open()) }
   } catch (_) {}
 }
 const feedbackUnreadCount = ref(0)
