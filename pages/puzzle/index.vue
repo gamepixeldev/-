@@ -32,7 +32,7 @@ const setsLoaded = ref(false)
 const setsError = ref('')
 const progress = ref(currentStudyProgress()?.puzzles || {})
 const recentItems = ref(serverRecentItems())
-const visiblePuzzleSets = computed(() => puzzleSets.value.filter(set => puzzleFilter.value === 'all' || (puzzleFilter.value === 'article' ? Boolean(set.sourceReadingItemId) : !set.sourceReadingItemId)).sort((a,b) => Number(Boolean(b.sourceReadingItemId)) - Number(Boolean(a.sourceReadingItemId))))
+const visiblePuzzleSets = computed(() => puzzleSets.value.filter(set => puzzleFilter.value === 'all' || (puzzleFilter.value === 'article' ? Boolean(set.sourceReadingItemId) : !set.sourceReadingItemId)))
 const pagedPuzzleSets = computed(() => visiblePuzzleSets.value.slice(0,pageSize.value))
 const resumablePuzzle = computed(() => puzzleSets.value.map(set => ({...set,...progressFor(set)})).filter(set => set.cursor > 0 && set.cursor < set.sentenceCount && !set.completed).sort((a,b) => b.updatedAt - a.updatedAt)[0] || null)
 
