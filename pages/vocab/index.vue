@@ -6,10 +6,10 @@
 			<view class="card today-word-card">
 				<view class="today-card-top">
 					<view><text class="today-label">TODAY'S WORDS</text><text class="today-title">今日单词</text></view>
-					<view class="today-level"><text class="today-date">{{ todayDateLabel }}</text><text class="level-change" @tap="chooseLevel">{{ levelName }} · 切换 ›</text></view>
+					<view class="today-level"><text v-if="bookName" class="current-book">{{ bookName }}</text><text class="level-change" @tap="chooseBook">更换词书 ›</text></view>
 				</view>
 				<view v-if="todayLoading && !todayLoaded" class="today-loading"><view class="skeleton-line short"></view><view class="skeleton-line"></view><view class="skeleton-line medium"></view></view>
-				<view v-else-if="!todayWords.length" class="today-empty"><text class="today-empty-mark">Aa</text><text class="today-empty-title">{{ todayError ? '今日单词加载失败' : '今日单词还未更新' }}</text><text class="today-empty-copy">{{ todayError || (selectedLevel ? '当前等级暂未安排单词，可以先选择其他等级。' : '稍后再来看看，也可以先读一篇文章。') }}</text><text v-if="todayError" class="today-retry" @tap="loadTodayWords">重新加载　›</text></view>
+				<view v-else-if="!todayWords.length" class="today-empty"><text class="today-empty-mark">Aa</text><text class="today-empty-title">{{ todayError ? '今日单词加载失败' : '今日单词还未更新' }}</text><text class="today-empty-copy">{{ todayError || (selectedBook ? '当前词书暂未安排单词，可以选择其他词书。' : '稍后再来看看，也可以先读一篇文章。') }}</text><text v-if="todayError" class="today-retry" @tap="loadTodayWords">重新加载　›</text></view>
 				<template v-else><view class="today-progress-row"><text>已完成 {{ completedCount }} / {{ todayWords.length }}</text>
 				</view>
 				<view class="progress-track">
@@ -49,34 +49,23 @@
 	import { readingApi } from '../../services/reading-api.js'
 	import { setReadingTabBarTheme } from '../../utils/reading-tabbar-theme.js'
 	import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, serverRecentItems } from '../../services/study-progress-api.js'
-	import { cachedVocabularyLevel, refreshVocabularyLevel, setVocabularyLevel } from '../../services/vocabulary-preference.js'
+	import { cachedVocabularyBook, refreshVocabularyBook } from '../../services/vocabulary-book.js'
 
 	const todayKey = ref(localDayKey())
 	function openSearch() { uni.navigateTo({url:'/pages/vocab/search'}) }
 	const todayWords = ref([])
 	const todayPlanId = ref(null)
-	const selectedLevel = ref(cachedVocabularyLevel())
-	const levels = ref([])
+	const selectedBook = ref(cachedVocabularyBook())
+	const books = ref([])
 	let loadVersion = 0
-	const levelName = computed(() => levels.value.find(level => Number(level.id) === selectedLevel.value)?.name || (selectedLevel.value ? '学习等级' : '选择学习范围'))
-	function chooseLevel() {
-		if (!levels.value.length) { uni.showToast({title:'等级暂时无法加载',icon:'none'}); return }
-		uni.showActionSheet({itemList: levels.value.map(item => item.name), success: async result => {
-			const level = levels.value[result.tapIndex]; if (!level) return
-			try { await setVocabularyLevel(level.id); selectedLevel.value = Number(level.id); todayWords.value = []; todayLoaded.value = false; await loadTodayWords() }
-			catch (error) { uni.showToast({title:error.message || '设置失败，请重试',icon:'none'}) }
-		}})
-	}
+	const bookName = computed(() => books.value.find(book => Number(book.id) === selectedBook.value)?.title || '')
+	function chooseBook() { uni.navigateTo({url:'/pages/vocab/books'}) }
 	const todayLoading = ref(false)
 	const todayLoaded = ref(false)
 	const todayError = ref('')
 	const recentLoading = ref(true)
 	const progress = ref(currentStudyProgress())
 	const recentItems = ref(serverRecentItems())
-	const todayDateLabel = computed(() => {
-		const [, month, day] = todayKey.value.split('-');
-		return `${Number(month)}月${Number(day)}日`
-	})
 	const completedCount = computed(() => todayWords.value.filter(isTodayWordDone).length)
 	const progressPercent = computed(() => todayWords.value.length ? completedCount.value / todayWords.value.length * 100 : 0)
 	const favorites = computed(() => progress.value?.favoriteWordIds || [])
@@ -88,13 +77,13 @@
 		if (todayKey.value !== day) { todayWords.value = []; todayLoaded.value = false }
 		todayKey.value = day
 		try {
-			const [levelResult, savedLevel] = await Promise.all([readingApi.vocabularyLevels(), refreshVocabularyLevel()])
-			levels.value = levelResult.items || []; selectedLevel.value = savedLevel
-		} catch (_) { selectedLevel.value = cachedVocabularyLevel() }
+			const [bookResult, savedBook] = await Promise.all([readingApi.vocabularyBooks(), refreshVocabularyBook()])
+			books.value = bookResult.items || []; selectedBook.value = savedBook
+		} catch (_) { selectedBook.value = cachedVocabularyBook() }
 		loadTodayWords()
-		if (!selectedLevel.value && levels.value.length && !uni.getStorageSync('readEnglishVocabularyIntroSeen')) {
-			uni.setStorageSync('readEnglishVocabularyIntroSeen', true)
-			uni.showModal({ title:'选择学习范围', content:'选择适合自己的词汇等级，今日学习和查找单词将优先使用这个范围。以后可以随时切换。', confirmText:'选择等级', cancelText:'稍后选择', success: result => { if (result.confirm) chooseLevel() } })
+		if (!selectedBook.value && books.value.length && !uni.getStorageSync('readEnglishVocabularyBookIntroSeen')) {
+			uni.setStorageSync('readEnglishVocabularyBookIntroSeen', true)
+			uni.showModal({title:'选择一本词书', content:'选择适合自己的词书，每天学习其中的单词。以后可以随时更换。', confirmText:'选择词书', cancelText:'稍后选择', success: result => { if (result.confirm) chooseBook() }})
 		}
 		recentLoading.value = !recentItems.value.length
 		refreshStudyProgress().then(data => { progress.value = data; recentItems.value = serverRecentItems(data) }).catch(() => {}).finally(() => { recentLoading.value = false })
@@ -103,7 +92,7 @@
 		const version = ++loadVersion
 		todayLoading.value = true
 		todayError.value = ''
-		try { const result = await readingApi.dailyWords(selectedLevel.value); if (version !== loadVersion) return; todayKey.value = result.date; todayPlanId.value = result.planId; todayWords.value = result.items || [] }
+		try { const result = await readingApi.dailyBookWords(selectedBook.value); if (version !== loadVersion) return; todayKey.value = result.date; todayPlanId.value = result.planId; todayWords.value = result.items || [] }
 		catch (error) { if (version === loadVersion) { todayError.value = error.message || '请检查网络后重试'; todayWords.value = []; todayPlanId.value = null } }
 		finally { if (version === loadVersion) { todayLoaded.value = true; todayLoading.value = false } }
 	}
@@ -135,5 +124,5 @@
 	}
 </script>
 <style scoped>
-.today-level{display:flex;align-items:flex-end;flex-direction:column;gap:8rpx}.level-change{padding:8rpx 0 8rpx 16rpx;color:#3978ef;font-size:23rpx}
+.today-level{display:flex;align-items:flex-end;flex-direction:column;gap:8rpx}.current-book{max-width:230rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8798ae;font-size:22rpx}.level-change{padding:14rpx 24rpx;border-radius:22rpx;background:#e4edff;color:#2866d7;font-size:25rpx;font-weight:700}
 </style>

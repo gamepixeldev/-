@@ -10,6 +10,7 @@
 		{"path":"pages/reading/index","style":{"navigationStyle":"custom","navigationBarTitleText":"精读"}},
 		{"path":"pages/vocab/index","style":{"navigationStyle":"custom","navigationBarTitleText":"单词详解"}},
 		{"path":"pages/vocab/search","style":{"navigationStyle":"custom","navigationBarTitleText":"查找单词"}},
+		{"path":"pages/vocab/books","style":{"navigationStyle":"custom","navigationBarTitleText":"选择词书"}},
 		{"path":"pages/grammar/index","style":{"navigationStyle":"custom","navigationBarTitleText":"语法学习"}},
 		{"path":"pages/puzzle/index","style":{"navigationStyle":"custom","navigationBarTitleText":"拼句练习"}}
 		,{"path":"pages/reading/article","style":{"navigationStyle":"custom","navigationBarTitleText":"文章精读"}}

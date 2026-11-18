@@ -2,7 +2,7 @@
   <StudyLayout title="查找单词" @load-more="loadMore">
     <view class="page search-page">
       <view class="search-box"><view class="search-icon"></view><input v-model="query" class="search-input" placeholder="搜索英文单词或中文释义" placeholder-class="search-placeholder" confirm-type="search" maxlength="100" @input="scheduleSearch" @confirm="searchNow" /><view v-if="query" class="clear" @tap="clearSearch">×</view></view>
-      <view v-if="currentLevel" class="scope-switch"><text :class="{active: !allLevels}" @tap="setScope(false)">{{ levelName }}</text><text :class="{active: allLevels}" @tap="setScope(true)">全部等级</text></view>
+      <view v-if="currentBook" class="scope-switch"><text :class="{active: !allBooks}" @tap="setScope(false)">{{ bookName }}</text><text :class="{active: allBooks}" @tap="setScope(true)">全部词汇</text></view>
       <view class="section-head search-heading"><text class="section-title">{{ appliedQuery ? '搜索结果' : '全部单词' }}</text></view>
       <view v-if="items.length" class="search-results">
         <view class="results-list"><view v-for="(word, index) in items" :key="word.id" class="search-word" @tap="openWord(word)"><view class="letter-tile" :class="'tone-' + (index % 3)">{{ wordInitial(word.headword) }}</view><view class="word-copy"><view class="word-heading"><text class="word-main">{{ word.headword }}</text><text v-if="word.ipa" class="ipa">{{ word.ipa }}</text></view><view class="meaning-line"><text v-if="word.partOfSpeech" class="part-of-speech">{{ word.partOfSpeech }}</text><text class="word-sub">{{ word.meaning }}</text></view></view><text class="result-arrow">›</text></view></view>
@@ -10,7 +10,7 @@
       </view>
       <view v-else-if="loading" class="state">正在查找…</view>
       <view v-else-if="error" class="state"><view class="empty-icon">!</view><text class="state-title">单词暂时无法加载</text><text class="action" @tap="searchNow">重新加载　›</text></view>
-      <view v-else class="state"><view class="empty-icon">Aa</view><text class="state-title">{{ appliedQuery ? (!allLevels && currentLevel ? '当前等级没有找到' : '暂未收录这个单词') : '暂无单词' }}</text><text v-if="appliedQuery" class="empty-query">{{ appliedQuery }}</text><button v-if="currentLevel && !allLevels" class="feedback-button" @tap="setScope(true)">查看全部等级</button><button v-else-if="appliedQuery" class="feedback-button" :disabled="submitting || submitted" @tap="submitMissing">{{ submitting ? '提交中…' : submitted ? '已提交反馈' : '反馈缺少这个词' }}</button></view>
+      <view v-else class="state"><view class="empty-icon">Aa</view><text class="state-title">{{ appliedQuery ? (!allBooks && currentBook ? '当前词书没有找到' : '暂未收录这个单词') : '暂无单词' }}</text><text v-if="appliedQuery" class="empty-query">{{ appliedQuery }}</text><button v-if="currentBook && !allBooks" class="feedback-button" @tap="setScope(true)">查看全部词汇</button><button v-else-if="appliedQuery" class="feedback-button" :disabled="submitting || submitted" @tap="submitMissing">{{ submitting ? '提交中…' : submitted ? '已提交反馈' : '反馈缺少这个词' }}</button></view>
     </view>
   </StudyLayout>
 </template>
@@ -19,20 +19,20 @@ import { computed, ref, onUnmounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { readingApi } from '../../services/reading-api.js'
-import { cachedVocabularyLevel } from '../../services/vocabulary-preference.js'
-const currentLevel = ref(cachedVocabularyLevel()), allLevels = ref(false), levels = ref([])
-const levelName = computed(() => levels.value.find(level => Number(level.id) === currentLevel.value)?.name || '当前等级')
+import { cachedVocabularyBook } from '../../services/vocabulary-book.js'
+const currentBook = ref(cachedVocabularyBook()), allBooks = ref(false), books = ref([])
+const bookName = computed(() => books.value.find(book => Number(book.id) === currentBook.value)?.title || '当前词书')
 const query = ref(''), appliedQuery = ref(''), items = ref([]), page = ref(0), lastPage = ref(1), loading = ref(false), error = ref(''), submitting = ref(false), submitted = ref(false)
 let timer, version = 0
-onLoad(() => { readingApi.vocabularyLevels().then(result => { levels.value = result.items || [] }).catch(() => {}); searchNow() })
-function setScope(all) { if (allLevels.value === all) return; allLevels.value = all; searchNow() }
+onLoad(() => { readingApi.vocabularyBooks().then(result => { books.value = result.items || [] }).catch(() => {}); searchNow() })
+function setScope(all) { if (allBooks.value === all) return; allBooks.value = all; searchNow() }
 onUnmounted(() => clearTimeout(timer))
 function scheduleSearch() { clearTimeout(timer); version++; loading.value = true; error.value = ''; items.value = []; submitted.value = false; timer = setTimeout(searchNow, 350) }
 function clearSearch() { query.value = ''; searchNow() }
 function searchNow() { clearTimeout(timer); const current = ++version; appliedQuery.value = query.value.trim(); items.value = []; page.value = 0; lastPage.value = 1; submitted.value = false; fetchPage(current, 1) }
 async function fetchPage(current, nextPage) {
   loading.value = true; error.value = ''
-  try { const result = await readingApi.searchWords(appliedQuery.value, nextPage, allLevels.value ? 0 : currentLevel.value); if (current !== version) return; items.value = [...items.value, ...(result.items || [])]; page.value = result.page; lastPage.value = result.lastPage }
+  try { const result = await readingApi.bookWords(appliedQuery.value, nextPage, allBooks.value ? 0 : currentBook.value); if (current !== version) return; items.value = [...items.value, ...(result.items || [])]; page.value = result.page; lastPage.value = result.lastPage }
   catch (failure) { if (current === version) error.value = failure.message || '加载失败，请重试' }
   finally { if (current === version) loading.value = false }
 }
