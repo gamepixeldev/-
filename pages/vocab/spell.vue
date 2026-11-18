@@ -29,6 +29,7 @@ const apiWordPosition = ref(0)
 const apiWord = ref(null)
 const dailyStudy = ref(false)
 const studyDate = ref('')
+const planId = ref('')
 const currentWord = computed(() => ({word:apiWord.value?.headword || '',ipa:apiWord.value?.ipa || '',pos:apiWord.value?.partOfSpeech || '',meaning:apiWord.value?.meaning || '',senses:apiWord.value?.senses || []}))
 const slots = ref([])
 const letterBank = ref([])
@@ -59,6 +60,7 @@ onLoad(options => {
   from.value = options.from
   dailyStudy.value = options.study === 'daily'
   studyDate.value = options.day || ''
+  planId.value = options.planId || ''
   readingId.value = options.readingId || ''
   apiWordId.value = options.apiWordId || ''
   apiWordIds.value = parseWordIds(options.apiWordIds)
@@ -86,7 +88,7 @@ async function checkOrNext() {
       if (!requireStudyLogin(checkOrNext)) return
       savingWord.value = true
       try {
-        await completeWordOnServer({wordId:Number(apiWord.value.id),sourceKind:readingId.value?'reading':dailyStudy.value?'daily':'independent',readingItemId:readingId.value?Number(readingId.value):null,planDate:dailyStudy.value?studyDate.value:null,requestId:attemptId.value})
+        await completeWordOnServer({wordId:Number(apiWord.value.id),sourceKind:readingId.value?'reading':dailyStudy.value?'daily':'independent',readingItemId:readingId.value?Number(readingId.value):null,planDate:dailyStudy.value?studyDate.value:null,planId:dailyStudy.value && planId.value?Number(planId.value):null,requestId:attemptId.value})
         answered.value = true
       } catch (error) { toast(error.message || '进度保存失败，请重试') }
       finally { savingWord.value = false }
@@ -102,7 +104,7 @@ async function checkOrNext() {
       try {
         const word = await readingApi.word(apiWordIds.value[nextPosition])
         setPendingWord({ word, position: nextPosition })
-        const query = 'readingId=' + encodeURIComponent(readingId.value) + '&apiWordId=' + encodeURIComponent(apiWordIds.value[nextPosition]) + '&apiWordIds=' + encodeURIComponent(apiWordIds.value.join(',')) + '&apiWordPosition=' + nextPosition + (dailyStudy.value ? '&study=daily&day=' + encodeURIComponent(studyDate.value) : '')
+        const query = 'readingId=' + encodeURIComponent(readingId.value) + '&apiWordId=' + encodeURIComponent(apiWordIds.value[nextPosition]) + '&apiWordIds=' + encodeURIComponent(apiWordIds.value.join(',')) + '&apiWordPosition=' + nextPosition + (dailyStudy.value ? '&study=daily&day=' + encodeURIComponent(studyDate.value) + '&planId=' + encodeURIComponent(planId.value) : '')
         uni.redirectTo({ url: '/pages/vocab/detail?' + query, fail: () => { consumePendingWord(); savingWord.value = false; toast('页面切换失败，请重试') } })
       } catch (error) { savingWord.value = false; toast(error.message || '下一个单词加载失败') }
     } else finishWordStudyStep()

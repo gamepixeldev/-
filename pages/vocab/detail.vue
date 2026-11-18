@@ -21,6 +21,7 @@ const readOnly = ref(false)
 const searchEntry = ref(false)
 const dailyStudy = ref(false)
 const studyDate = ref('')
+const planId = ref('')
 const apiWord = ref(null)
 const readingId = ref('')
 const apiWordIds = ref([])
@@ -31,6 +32,7 @@ onLoad(options => {
   readOnly.value = options.readonly === '1' && !searchEntry.value
   dailyStudy.value = options.study === 'daily'
   studyDate.value = options.day || ''
+  planId.value = options.planId || ''
   if (!options.apiWordId) { uni.switchTab({url:'/pages/vocab/index'}); return }
   readingId.value = options.readingId || ''
   apiWordIds.value = parseWordIds(options.apiWordIds)
@@ -48,12 +50,12 @@ const currentWord = computed(() => ({word:apiWord.value?.headword || '',ipa:apiW
 const content = computed(() => apiWord.value?.contentSource || {type:'richtext',html:''})
 const favoriteApiIds = ref(currentStudyProgress()?.favoriteWordIds || [])
 const learnedApiIds = ref(currentStudyProgress()?.wordIds || [])
-const dailyApiIds = ref(currentStudyProgress()?.dailyWordIdsByDate?.[studyDate.value] || [])
+const dailyApiIds = ref([])
 const isFavorite = computed(() => Boolean(apiWord.value && favoriteApiIds.value.includes(Number(apiWord.value.id))))
 const isLearned = computed(() => Boolean(apiWord.value && learnedApiIds.value.includes(Number(apiWord.value.id))))
 const isTodayDone = computed(() => Boolean(apiWord.value && dailyApiIds.value.includes(Number(apiWord.value.id))))
 onShow(() => {
-  refreshStudyProgress().then(data => { favoriteApiIds.value = data?.favoriteWordIds || []; learnedApiIds.value = data?.wordIds || []; dailyApiIds.value = data?.dailyWordIdsByDate?.[studyDate.value] || [] }).catch(() => {})
+  refreshStudyProgress().then(data => { favoriteApiIds.value = data?.favoriteWordIds || []; learnedApiIds.value = data?.wordIds || []; dailyApiIds.value = planId.value ? data?.dailyWordIdsByPlan?.[planId.value] || [] : data?.dailyWordIdsByDate?.[studyDate.value] || [] }).catch(() => {})
 })
 async function toggleFavorite() {
   if (apiWord.value) {
@@ -66,5 +68,5 @@ async function toggleFavorite() {
     return
   }
 }
-function beginSpelling() { if (!requireStudyLogin(beginSpelling)) return; uni.redirectTo({url:'/pages/vocab/spell?from=worddetail&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(apiWord.value.id)+'&apiWordIds='+encodeURIComponent(apiWordIds.value.join(','))+'&apiWordPosition='+apiWordPosition.value+(dailyStudy.value?'&study=daily&day='+encodeURIComponent(studyDate.value):''),fail:()=>uni.showToast({title:'页面切换失败，请重试',icon:'none'})}) }
+function beginSpelling() { if (!requireStudyLogin(beginSpelling)) return; uni.redirectTo({url:'/pages/vocab/spell?from=worddetail&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(apiWord.value.id)+'&apiWordIds='+encodeURIComponent(apiWordIds.value.join(','))+'&apiWordPosition='+apiWordPosition.value+(dailyStudy.value?'&study=daily&day='+encodeURIComponent(studyDate.value)+'&planId='+encodeURIComponent(planId.value):''),fail:()=>uni.showToast({title:'页面切换失败，请重试',icon:'none'})}) }
 </script>
