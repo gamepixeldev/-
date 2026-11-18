@@ -72,7 +72,7 @@ export const readingApi = {
   searchWords(query = '', page = 1) { return request('/words?q=' + encodeURIComponent(query) + '&page=' + page) },
   dailyWords() { return request('/daily-words/today') },
   grammarLevels() { return request('/grammar-levels') },
-  grammarLessons(cursor) { return request('/grammar-lessons?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')) },
+  grammarLessons(cursor, level = '') { return request('/grammar-lessons?limit=20' + (level ? '&level=' + encodeURIComponent(level) : '') + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')) },
   grammarLesson(id) { return request('/grammar-lessons/' + encodeURIComponent(id), 'GET', undefined, {trackView:true}) },
   grammarQuestions(id) { return request('/grammar-lessons/' + encodeURIComponent(id) + '/questions') },
   puzzleSets(cursor) { return request('/puzzle-sets?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')) },
