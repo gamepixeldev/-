@@ -17,6 +17,7 @@
 
       <view class="account-section-title">帮助与反馈</view>
       <view class="account-menu">
+        <view class="account-menu-row" @tap="replayGuide"><view class="account-menu-icon account-blue">?</view><text>使用引导</text><text class="chevron">›</text></view>
         <view class="account-menu-row" @tap="go('/pages/feedback/index')"><view class="account-menu-icon account-green">✎</view><text>意见反馈</text><text class="chevron">›</text></view>
         <view class="account-menu-row" @tap="go('/pages/feedback/history')"><view class="account-menu-icon account-blue">▤</view><text>反馈记录</text><text v-if="feedbackUnreadCount" class="feedback-unread-badge">{{ feedbackUnreadCount > 99 ? '99+' : feedbackUnreadCount }}</text><text class="chevron">›</text></view>
       </view>
@@ -43,6 +44,7 @@ const user = ref(getCurrentUser())
 const recentCount = ref(0)
 const favoriteCount = ref(0)
 const feedbackUnreadCount = ref(0)
+function replayGuide() { try { uni.setStorageSync('readEnglishGuideRequested', true); uni.switchTab({url:'/pages/index/index'}) } catch (_) { uni.showToast({title:'暂时无法打开引导',icon:'none'}) } }
 onShow(() => {
   user.value = getCurrentUser()
   recentCount.value = serverRecentItems().length

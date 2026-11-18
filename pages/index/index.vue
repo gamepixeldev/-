@@ -6,12 +6,14 @@
       <view class="section-head"><text class="section-title">今天读点什么</text><text class="inline-link" @tap="go('/pages/reading/index')">全部文章　›</text></view><view v-if="featuredArticle" class="card recent-card" @tap="go('/pages/reading/article?id=' + encodeURIComponent(featuredArticle.id))"><view class="art-thumb art-blue"><image v-if="featuredArticle.coverUrl" class="article-cover-image" :src="featuredArticle.coverUrl" mode="aspectFill" /><text v-else>{{ readingVisual(featuredArticle).icon }}</text></view><view class="recent-copy"><text class="card-title">{{ featuredArticle.title }}</text><text class="card-sub">{{ featuredArticle.translation }} · {{ featuredArticle.rightsTypeLabel || '精读文章' }}</text><view class="tag-row"><text class="tag">{{ featuredArticle.level }}</text><text class="tag">约 {{ featuredArticle.minutes }} 分钟</text></view></view><text class="chevron">›</text></view><view v-else class="card recent-card" @tap="go('/pages/reading/index')"><text class="card-sub">去精读看看　›</text></view>
       <view class="section-head"><text class="section-title">最近学习</text><text class="inline-link" @tap="go('/pages/recent/index')">查看全部　›</text></view><view v-if="homeRecentItems.length" v-for="item in homeRecentItems.slice(0,3)" :key="item.key" class="card recent-line" @tap="openRecentItem(item)"><view v-if="hasCoverCard(item)" class="recent-cover" :class="'recent-cover-'+item.type"><image v-if="item.coverUrl" :src="item.coverUrl" mode="aspectFill" /><text v-else>{{ coverGlyph(item) }}</text></view><view v-else class="mini-icon" :class="recentTone(item.type)">{{ recentIcon(item.type) }}</view><view class="recent-copy"><text class="card-title">{{ item.title }}</text><text class="card-sub">{{ item.subtitle }}</text></view><text class="chevron">›</text></view><view v-else class="card recent-empty"><text class="card-title">暂无学习记录</text></view>
     </view>
+    <template #overlay><WelcomeGuide ref="welcomeGuide" @close="finishGuide" @navigate="go" @step-change="locateGuideTarget" /></template>
   </StudyLayout>
 </template>
 <script setup>
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, onUnmounted, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
+import WelcomeGuide from '../../components/WelcomeGuide.vue'
 import { refreshStudyProgress, serverRecentItems } from '../../services/study-progress-api.js'
 import { openRecentItem, recentIcon, recentTone } from '../../features/recent/recent-navigation.js'
 import { readingApi } from '../../services/reading-api.js'
@@ -22,12 +24,36 @@ import { getCurrentUser } from '../../services/auth.js'
 const recentItems = ref(serverRecentItems())
 const featuredArticle = ref(null)
 const currentUser = ref(getCurrentUser())
+const welcomeGuide = ref(null)
+const pageInstance = getCurrentInstance()
+let guideQueryVersion = 0
+function locateGuideTarget(step) {
+  const version = ++guideQueryVersion
+  const selector = ['.module-green', '.module-blue', '.module-gold', '.module-purple'][step]
+  nextTick(() => {
+    try {
+      const height = uni.getWindowInfo ? uni.getWindowInfo().windowHeight : 0
+      if (!height) return
+      uni.createSelectorQuery().in(pageInstance.proxy).select(selector).boundingClientRect(rect => {
+        if (version === guideQueryVersion) welcomeGuide.value?.setTarget(rect, height)
+      }).exec()
+    } catch (_) { /* The guide still works as a centred card. */ }
+  })
+}
+function finishGuide() { try { uni.setStorageSync('readEnglishGuideSeen', true) } catch (_) {} }
+function showGuideIfNeeded() {
+  try {
+    const requested = uni.getStorageSync('readEnglishGuideRequested')
+    if (requested) uni.removeStorageSync('readEnglishGuideRequested')
+    if (requested || (!uni.getStorageSync('readEnglishGuideSeen') && !getCurrentUser())) nextTick(() => welcomeGuide.value?.open())
+  } catch (_) {}
+}
 const feedbackUnreadCount = ref(0)
 const homeRecentItems = computed(() => recentItems.value)
 function hasCoverCard(item) { return ['apiArticle','externalArticle','apiGrammar','apiPuzzle'].includes(item.type) }
 function coverGlyph(item) { const first = [...String(item.title || '').trim()][0] || '学'; return /^[a-z]$/i.test(first) ? first.toUpperCase() : first }
 function syncFeedbackUnreadCount(count) { feedbackUnreadCount.value = Number(count) || 0 }
-onShow(() => { setReadingTabBarTheme(false, 'pages/index/index'); const nextUser = getCurrentUser(); if (JSON.stringify(currentUser.value) !== JSON.stringify(nextUser)) currentUser.value = nextUser; recentItems.value = serverRecentItems(); readingApi.feedbackHistory(1, false).then(result => syncFeedbackUnreadCount(result.unreadCount)).catch(() => {}); if (currentUser.value) refreshStudyProgress().then(data => { recentItems.value = serverRecentItems(data) }).catch(() => {}); readingApi.articles().then(result => { featuredArticle.value = result.items?.[0] || null }).catch(() => { featuredArticle.value = null }) })
+onShow(() => { setReadingTabBarTheme(false, 'pages/index/index'); showGuideIfNeeded(); const nextUser = getCurrentUser(); if (JSON.stringify(currentUser.value) !== JSON.stringify(nextUser)) currentUser.value = nextUser; recentItems.value = serverRecentItems(); readingApi.feedbackHistory(1, false).then(result => syncFeedbackUnreadCount(result.unreadCount)).catch(() => {}); if (currentUser.value) refreshStudyProgress().then(data => { recentItems.value = serverRecentItems(data) }).catch(() => {}); readingApi.articles().then(result => { featuredArticle.value = result.items?.[0] || null }).catch(() => { featuredArticle.value = null }) })
 uni.$on('readEnglishFeedbackUpdate', syncFeedbackUnreadCount)
 onUnmounted(() => uni.$off('readEnglishFeedbackUpdate', syncFeedbackUnreadCount))
 const tabPaths = new Set(['/pages/reading/index','/pages/grammar/index','/pages/vocab/index','/pages/puzzle/index'])
