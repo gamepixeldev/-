@@ -77,6 +77,7 @@ export const readingApi = {
     return request('/words/' + encodeURIComponent(id) + (params.length ? '?' + params.join('&') : ''), 'GET', undefined, {trackView: options.trackView !== false})
   },
   wordQuestion(id, levelId) { return request('/words/' + encodeURIComponent(id) + '/question?levelId=' + encodeURIComponent(levelId)) },
+  wordQuestions(id) { return request('/words/' + encodeURIComponent(id) + '/questions') },
   searchWords(query = '', page = 1, levelId = 0) { return request('/words?q=' + encodeURIComponent(query) + '&page=' + page + (levelId ? '&levelId=' + encodeURIComponent(levelId) : '')) },
   vocabularyLevels() { return request('/vocabulary-levels') },
   vocabularyBooks() { return request('/vocabulary-books') },

@@ -3,31 +3,39 @@
     <view class="page question-page">
       <view v-if="loading" class="question-state">正在加载题目…</view>
       <view v-else-if="error" class="question-state"><text>{{error}}</text><text class="retry" @tap="load">重新加载</text><text class="retry" @tap="continueToSpelling(false)">跳过，继续拼写</text></view>
-      <template v-else-if="question"><view class="question-heading"><text class="eyebrow">WORD PRACTICE</text><text class="question-title">{{question.prompt}}</text><text class="question-sub">选择一个最合适的答案</text></view><view class="question-options"><view v-for="(option,index) in question.options" :key="index" class="question-option" :class="optionClass(index)" @tap="choose(index)"><text class="option-letter">{{String.fromCharCode(65+index)}}</text><text class="option-text">{{option}}</text></view></view><view v-if="result" class="question-feedback" :class="{wrong:!result.correct}"><text class="feedback-title">{{result.correct?'回答正确':'再巩固一下'}}</text><text v-if="!result.correct" class="feedback-content">正确答案：{{String.fromCharCode(65+result.answer)}}</text><text v-if="result.explanation" class="feedback-content">{{result.explanation}}</text></view></template>
+      <template v-else-if="question"><view class="question-heading"><text class="eyebrow">单词练习 · {{ index + 1 }} / {{ questions.length }}</text><text class="question-title">{{question.prompt}}</text><text class="question-sub">选择一个最合适的答案</text></view><view class="question-options"><view v-for="(option,index) in question.options" :key="index" class="question-option" :class="optionClass(index)" @tap="choose(index)"><text class="option-letter">{{String.fromCharCode(65+index)}}</text><text class="option-text">{{option}}</text></view></view><view v-if="result" class="question-feedback" :class="{wrong:!result.correct}"><text class="feedback-title">{{result.correct?'回答正确':'再巩固一下'}}</text><text v-if="!result.correct" class="feedback-content">正确答案：{{String.fromCharCode(65+result.answer)}}</text><text v-if="result.explanation" class="feedback-content">{{result.explanation}}</text></view></template>
     </view>
-    <template v-if="question && !loading" #fixed-action><view class="question-action"><button class="primary-button" :disabled="submitting || (!result && selected === null)" @tap="submitOrContinue">{{result?'继续拼写':submitting?'提交中…':'确认答案'}}</button></view></template>
+    <template v-if="question && !loading" #fixed-action><view class="question-action"><button class="primary-button" :disabled="submitting || (!result && selected === null)" @tap="submitOrContinue">{{result?(index < questions.length - 1 ? '下一题' : '继续拼写'):submitting?'提交中…':'确认答案'}}</button></view></template>
   </StudyLayout>
 </template>
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import { readingApi } from '../../services/reading-api.js'
 import { answerWordQuestion } from '../../services/study-progress-api.js'
 import { finishWordStudyStep } from '../../features/vocab/word-navigation.js'
-const loading=ref(true), error=ref(''), question=ref(null), selected=ref(null), result=ref(null), submitting=ref(false)
-let wordId='',levelId=0,query='',requestId=''
+const loading=ref(true), error=ref(''), questions=ref([]), index=ref(0), selected=ref(null), result=ref(null), submitting=ref(false)
+const question=computed(()=>questions.value[index.value] || null)
+let wordId='',query='',sessionId=''
 onLoad(options=>{
- wordId=options.apiWordId||'';levelId=Number(options.levelId)||0
+ wordId=options.apiWordId||''
  query='from=worddetail&readingId='+encodeURIComponent(options.readingId||'')+'&apiWordId='+encodeURIComponent(wordId)+'&apiWordIds='+encodeURIComponent(options.apiWordIds||'')+'&apiWordPosition='+encodeURIComponent(options.apiWordPosition||0)+(options.study==='daily'?'&study=daily&day='+encodeURIComponent(options.day||'')+'&planId='+encodeURIComponent(options.planId||''):'')
- requestId='wq-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
+ sessionId='wqs-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
  if(!wordId){error.value='单词信息不可用';loading.value=false;return} load()
 })
-async function load(){loading.value=true;error.value='';try{const data=await readingApi.wordQuestion(wordId,levelId);if(!data.question){continueToSpelling(false);return}question.value=data.question}catch(_){error.value='题目暂时无法加载'}finally{loading.value=false}}
+async function load(){loading.value=true;error.value='';try{const data=await readingApi.wordQuestions(wordId);questions.value=data.items||[];if(!questions.value.length){continueToSpelling(false);return}}catch(_){error.value='题目暂时无法加载'}finally{loading.value=false}}
 function choose(index){if(!result.value&&!submitting.value)selected.value=index}
 function optionClass(index){return {'selected':!result.value&&selected.value===index,'correct':result.value&&index===result.value.answer,'wrong':result.value&&!result.value.correct&&index===selected.value}}
-async function submitOrContinue(){if(result.value){continueToSpelling(true);return}if(selected.value===null||submitting.value)return;submitting.value=true;try{result.value=await answerWordQuestion(wordId,{levelId,questionId:question.value.id,selected:selected.value,requestId})}catch(e){uni.showToast({title:e.message||'提交失败，请重试',icon:'none'})}finally{submitting.value=false}}
-function continueToSpelling(linkResult){uni.redirectTo({url:'/pages/vocab/spell?'+query+(linkResult?'&questionRequestId='+encodeURIComponent(requestId):''),fail:()=>uni.showToast({title:'页面切换失败，请重试',icon:'none'})})}
+async function submitOrContinue(){
+ if(result.value){if(index.value<questions.value.length-1){index.value++;selected.value=null;result.value=null}else continueToSpelling(true);return}
+ if(selected.value===null||submitting.value)return
+ submitting.value=true
+ try{result.value=await answerWordQuestion(wordId,{questionId:question.value.id,selected:selected.value,requestId:sessionId+'-'+question.value.id,sessionId})}
+ catch(e){uni.showToast({title:e.message||'提交失败，请重试',icon:'none'})}
+ finally{submitting.value=false}
+}
+function continueToSpelling(linkResult){uni.redirectTo({url:'/pages/vocab/spell?'+query+(linkResult||index.value>0?'&questionSessionId='+encodeURIComponent(sessionId):''),fail:()=>uni.showToast({title:'页面切换失败，请重试',icon:'none'})})}
 function exitStudy(){finishWordStudyStep()}
 </script>
 <style scoped>
