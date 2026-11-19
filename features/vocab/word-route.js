@@ -1,7 +1,17 @@
 export function parseWordIds(value) {
   if (typeof value !== 'string') return []
   let decoded = value
-  try { decoded = decodeURIComponent(value) } catch (_) {}
+  // A word sequence may pass through detail -> question -> spelling routes.
+  // Some mini-program runtimes leave percent-encoded commas in onLoad options,
+  // and forwarding the value can encode it again. Decode a few layers so the
+  // sequence remains a list instead of collapsing into one malformed ID.
+  for (let i = 0; i < 3; i++) {
+    try {
+      const next = decodeURIComponent(decoded)
+      if (next === decoded) break
+      decoded = next
+    } catch (_) { break }
+  }
   return decoded.split(',').map(id => id.trim()).filter(Boolean)
 }
 

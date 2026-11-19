@@ -15,12 +15,16 @@ import StudyLayout from '../../components/StudyLayout.vue'
 import { readingApi } from '../../services/reading-api.js'
 import { answerWordQuestion } from '../../services/study-progress-api.js'
 import { finishWordStudyStep } from '../../features/vocab/word-navigation.js'
+import { parseWordIds } from '../../features/vocab/word-route.js'
 const loading=ref(true), error=ref(''), questions=ref([]), index=ref(0), selected=ref(null), result=ref(null), submitting=ref(false)
 const question=computed(()=>questions.value[index.value] || null)
 let wordId='',query='',sessionId=''
 onLoad(options=>{
  wordId=options.apiWordId||''
- query='from=worddetail&readingId='+encodeURIComponent(options.readingId||'')+'&apiWordId='+encodeURIComponent(wordId)+'&apiWordIds='+encodeURIComponent(options.apiWordIds||'')+'&apiWordPosition='+encodeURIComponent(options.apiWordPosition||0)+(options.study==='daily'?'&study=daily&day='+encodeURIComponent(options.day||'')+'&planId='+encodeURIComponent(options.planId||''):'')
+ const wordIds=parseWordIds(options.apiWordIds)
+ const rawPosition=Number(options.apiWordPosition)
+ const position=Number.isFinite(rawPosition)?Math.max(0,rawPosition):0
+ query='from=worddetail&readingId='+encodeURIComponent(options.readingId||'')+'&apiWordId='+encodeURIComponent(wordId)+'&apiWordIds='+encodeURIComponent(wordIds.join(','))+'&apiWordPosition='+position+(options.study==='daily'?'&study=daily&day='+encodeURIComponent(options.day||'')+'&planId='+encodeURIComponent(options.planId||''):'')
  sessionId='wqs-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
  if(!wordId){error.value='单词信息不可用';loading.value=false;return} load()
 })
