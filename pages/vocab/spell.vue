@@ -17,6 +17,7 @@ import { consumePendingWord, parseWordIds, setPendingWord } from '../../features
 import { useRewardedHint } from '../../composables/useRewardedHint.js'
 import RewardedHintAnswer from '../../components/RewardedHintAnswer.vue'
 import { readingApi } from '../../services/reading-api.js'
+import { cachedVocabularyBook } from '../../services/vocabulary-book.js'
 import { completeWordOnServer, requireStudyLogin } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
@@ -102,7 +103,7 @@ async function checkOrNext() {
     if (apiWordIds.value[nextPosition]) {
       savingWord.value = true
       try {
-        const word = await readingApi.word(apiWordIds.value[nextPosition])
+        const word = await readingApi.word(apiWordIds.value[nextPosition], {planId: planId.value, bookId: cachedVocabularyBook(), readingId: readingId.value})
         setPendingWord({ word, position: nextPosition })
         const query = 'readingId=' + encodeURIComponent(readingId.value) + '&apiWordId=' + encodeURIComponent(apiWordIds.value[nextPosition]) + '&apiWordIds=' + encodeURIComponent(apiWordIds.value.join(',')) + '&apiWordPosition=' + nextPosition + (dailyStudy.value ? '&study=daily&day=' + encodeURIComponent(studyDate.value) + '&planId=' + encodeURIComponent(planId.value) : '')
         uni.redirectTo({ url: '/pages/vocab/detail?' + query, fail: () => { consumePendingWord(); savingWord.value = false; toast('页面切换失败，请重试') } })

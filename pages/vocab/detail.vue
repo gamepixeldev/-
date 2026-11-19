@@ -1,6 +1,6 @@
 <template>
   <StudyLayout v-if="ready && apiWord" title="单词详解" :scroll-top="scrollTop">
-    <view class="page word-detail-page" :class="{'has-fixed-action': !readOnly}"><view class="word-hero"><view class="word-hero-top"><view class="word-source"><text class="eyebrow">{{ dailyStudy ? '今日单词' : readingId ? '本文重点词汇' : '单词详解' }}</text><text v-if="apiWordIds.length" class="word-source-progress">{{ apiWordPosition + 1 }}/{{ apiWordIds.length }}</text></view><text class="favorite-toggle" :class="{active:isFavorite}" @tap="toggleFavorite">{{ isFavorite ? '★' : '☆' }}</text></view><text class="word-display">{{ currentWord.word }}</text><view class="pronounce-row"><text class="pronunciation">{{ currentWord.ipa }}</text></view><view class="word-badges"><text v-if="!currentWord.senses?.length" class="tag">{{ currentWord.pos }}</text><text v-if="currentWord.frequency" class="tag">{{ currentWord.frequency }}</text><text v-if="dailyStudy && isLearned && !isTodayDone" class="tag prior-learned-tag">曾学过 · 今日待练</text><text v-else-if="isLearned" class="tag learned-tag">✓ 已学完</text></view><view v-if="currentWord.senses?.length" class="word-senses"><view v-for="(sense,index) in currentWord.senses" :key="index" class="word-sense"><text class="sense-pos">{{ sense.partOfSpeech || '释义' }}</text><text class="meaning">{{ sense.meaning }}</text></view></view><text v-else class="meaning">{{ currentWord.meaning }}</text></view><view v-if="content.type === 'officialAccount'" class="card source-card"><text class="detail-label">公众号文章</text><text class="card-title">{{ content.title || '查看关联的公众号文章' }}</text><text class="card-sub">{{ content.summary || '词汇详解内容来自关联的公众号文章。' }}</text><button class="source-button" @tap="openOfficialArticle(content)">阅读公众号原文</button></view><rich-text v-else class="word-detail-content" :nodes="content.html" /><view class="detail-feedback"><FeedbackEntry target-type="word" :target-id="apiWord.id" :target-title="currentWord.word" /></view></view>
+    <view class="page word-detail-page" :class="{'has-fixed-action': !readOnly}"><view class="word-hero"><view class="word-hero-top"><view class="word-source"><text class="eyebrow">{{ dailyStudy ? '今日单词' : readingId ? '本文重点词汇' : '单词详解' }}</text><text v-if="apiWordIds.length" class="word-source-progress">{{ apiWordPosition + 1 }}/{{ apiWordIds.length }}</text></view><text class="favorite-toggle" :class="{active:isFavorite}" @tap="toggleFavorite">{{ isFavorite ? '★' : '☆' }}</text></view><text class="word-display">{{ currentWord.word }}</text><view class="pronounce-row"><text class="pronunciation">{{ currentWord.ipa }}</text></view><view class="word-badges"><text v-if="!currentWord.senses?.length" class="tag">{{ currentWord.pos }}</text><text v-if="currentWord.frequency" class="tag">{{ currentWord.frequency }}</text><text v-if="dailyStudy && isLearned && !isTodayDone" class="tag prior-learned-tag">曾学过 · 今日待练</text><text v-else-if="isLearned" class="tag learned-tag">✓ 已学完</text></view><view v-if="currentWord.senses?.length" class="word-senses"><view v-for="(sense,index) in currentWord.senses" :key="index" class="word-sense"><text class="sense-pos">{{ sense.partOfSpeech || '释义' }}</text><text class="meaning">{{ sense.meaning }}</text></view></view><text v-else class="meaning">{{ currentWord.meaning }}</text></view><view v-if="versionOptions.length > 1" class="version-picker" @tap="chooseVersion"><text>{{ versionName }}</text><text>切换版本 ›</text></view><view v-if="content.type === 'officialAccount'" class="card source-card"><text class="detail-label">公众号文章</text><text class="card-title">{{ content.title || '查看关联的公众号文章' }}</text><text class="card-sub">{{ content.summary || '词汇详解内容来自关联的公众号文章。' }}</text><button class="source-button" @tap="openOfficialArticle(content)">阅读公众号原文</button></view><rich-text v-else class="word-detail-content" :nodes="content.html" /><view class="detail-feedback"><FeedbackEntry target-type="word" :target-id="apiWord.id" :target-title="currentWord.word" /></view></view>
     <template v-if="!readOnly || searchEntry" #fixed-action><view class="fixed-word-action"><button class="primary-button" @tap="beginSpelling">下一步 · 拼写练习</button></view></template>
   </StudyLayout>
   <StudyLayout v-else title="单词详解"><view class="page"><view class="card word-empty"><text class="card-title">{{ loadError || '正在加载单词…' }}</text></view></view></StudyLayout>
@@ -13,6 +13,7 @@ import FeedbackEntry from '../../components/FeedbackEntry.vue'
 import { openOfficialArticle } from '../../utils/open-official-article.js'
 import { consumePendingWord, parseWordIds } from '../../features/vocab/word-route.js'
 import { readingApi } from '../../services/reading-api.js'
+import { cachedVocabularyBook } from '../../services/vocabulary-book.js'
 import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, setWordFavoriteOnServer } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
@@ -42,12 +43,25 @@ onLoad(options => {
     apiWord.value = next.word
     ready.value = true
   } else {
-    readingApi.word(options.apiWordId).then(word => { apiWord.value = word; ready.value = true })
+    readingApi.word(options.apiWordId, {planId: planId.value, bookId: cachedVocabularyBook(), readingId: readingId.value}).then(word => { apiWord.value = word; ready.value = true })
       .catch(error => { loadError.value = error.message || '词条内容加载失败' })
   }
 })
 const currentWord = computed(() => ({word:apiWord.value?.headword || '',ipa:apiWord.value?.ipa || '',pos:apiWord.value?.partOfSpeech || '',meaning:apiWord.value?.meaning || '',senses:apiWord.value?.senses || [],frequency:apiWord.value?.frequencyLabel || ''}))
 const content = computed(() => apiWord.value?.contentSource || {type:'richtext',html:''})
+const versionOptions = computed(() => [...(apiWord.value?.hasCommonDetail ? [{levelId:0,name:'通用版'}] : []), ...(apiWord.value?.detailVersions || []).map(item => ({...item,name:item.name+'版'}))])
+const versionName = computed(() => versionOptions.value.find(item => Number(item.levelId) === Number(apiWord.value?.detailVersionLevelId))?.name || '通用版')
+let switchingVersion = false
+function chooseVersion() {
+  if (switchingVersion) return
+  uni.showActionSheet({itemList:versionOptions.value.map(item=>item.name),success:async result=>{
+    const item=versionOptions.value[result.tapIndex]; if (!item || switchingVersion) return
+    switchingVersion=true
+    try { apiWord.value=await readingApi.word(apiWord.value.id,{versionLevelId:item.levelId,trackView:false}) }
+    catch (_) { uni.showToast({title:'版本加载失败，请重试',icon:'none'}) }
+    finally { switchingVersion=false }
+  }})
+}
 const favoriteApiIds = ref(currentStudyProgress()?.favoriteWordIds || [])
 const learnedApiIds = ref(currentStudyProgress()?.wordIds || [])
 const dailyApiIds = ref([])
@@ -70,3 +84,7 @@ async function toggleFavorite() {
 }
 function beginSpelling() { if (!requireStudyLogin(beginSpelling)) return; uni.redirectTo({url:'/pages/vocab/spell?from=worddetail&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(apiWord.value.id)+'&apiWordIds='+encodeURIComponent(apiWordIds.value.join(','))+'&apiWordPosition='+apiWordPosition.value+(dailyStudy.value?'&study=daily&day='+encodeURIComponent(studyDate.value)+'&planId='+encodeURIComponent(planId.value):''),fail:()=>uni.showToast({title:'页面切换失败，请重试',icon:'none'})}) }
 </script>
+
+<style scoped>
+.version-picker{display:flex;align-items:center;justify-content:space-between;margin:24rpx 0;color:#8495aa;font-size:24rpx}.version-picker text:last-child{color:#3978ef;padding:10rpx}
+</style>

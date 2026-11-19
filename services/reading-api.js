@@ -68,7 +68,14 @@ export const readingApi = {
   words(id) { return request('/reading-items/' + encodeURIComponent(id) + '/words') },
   grammar(id) { return request('/reading-items/' + encodeURIComponent(id) + '/grammar-analysis', 'GET', undefined, {trackView:true}) },
   questions(id) { return request('/reading-items/' + encodeURIComponent(id) + '/questions') },
-  word(id) { return request('/words/' + encodeURIComponent(id), 'GET', undefined, {trackView:true}) },
+  word(id, options = {}) {
+    const params = []
+    if (options.planId) params.push('planId=' + encodeURIComponent(options.planId))
+    else if (options.bookId) params.push('bookId=' + encodeURIComponent(options.bookId))
+    if (options.readingId) params.push('readingId=' + encodeURIComponent(options.readingId))
+    if (options.versionLevelId !== undefined) params.push('versionLevelId=' + encodeURIComponent(options.versionLevelId))
+    return request('/words/' + encodeURIComponent(id) + (params.length ? '?' + params.join('&') : ''), 'GET', undefined, {trackView: options.trackView !== false})
+  },
   searchWords(query = '', page = 1, levelId = 0) { return request('/words?q=' + encodeURIComponent(query) + '&page=' + page + (levelId ? '&levelId=' + encodeURIComponent(levelId) : '')) },
   vocabularyLevels() { return request('/vocabulary-levels') },
   vocabularyBooks() { return request('/vocabulary-books') },
