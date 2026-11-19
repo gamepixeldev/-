@@ -18,6 +18,7 @@
 		,{"path":"pages/reading/questions","style":{"navigationStyle":"custom","navigationBarTitleText":"阅读理解"}}
 		,{"path":"pages/vocab/list","style":{"navigationStyle":"custom","navigationBarTitleText":"全部词汇"}}
 		,{"path":"pages/vocab/detail","style":{"navigationStyle":"custom","navigationBarTitleText":"单词详解"}}
+		,{"path":"pages/vocab/question","style":{"navigationStyle":"custom","navigationBarTitleText":"单词练习"}}
 		,{"path":"pages/vocab/spell","style":{"navigationStyle":"custom","navigationBarTitleText":"拼写练习"}}
 		,{"path":"pages/grammar/detail","style":{"navigationStyle":"custom","navigationBarTitleText":"语法详解"}}
 		,{"path":"pages/grammar/quiz","style":{"navigationStyle":"custom","navigationBarTitleText":"语法练习"}}

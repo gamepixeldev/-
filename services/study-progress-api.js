@@ -78,6 +78,10 @@ export async function completeWordOnServer(payload) {
   return result
 }
 
+export function answerWordQuestion(wordId, payload) {
+  return request('words/' + encodeURIComponent(wordId) + '/question-answer', 'POST', payload)
+}
+
 export async function setWordFavoriteOnServer(wordId, favorite) {
   const result = await request('word-favorites/' + encodeURIComponent(wordId), favorite ? 'PUT' : 'DELETE')
   await refreshStudyProgress()

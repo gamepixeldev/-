@@ -31,6 +31,7 @@ const apiWord = ref(null)
 const dailyStudy = ref(false)
 const studyDate = ref('')
 const planId = ref('')
+const questionRequestId = ref('')
 const currentWord = computed(() => ({word:apiWord.value?.headword || '',ipa:apiWord.value?.ipa || '',pos:apiWord.value?.partOfSpeech || '',meaning:apiWord.value?.meaning || '',senses:apiWord.value?.senses || []}))
 const slots = ref([])
 const letterBank = ref([])
@@ -62,6 +63,7 @@ onLoad(options => {
   dailyStudy.value = options.study === 'daily'
   studyDate.value = options.day || ''
   planId.value = options.planId || ''
+  questionRequestId.value = options.questionRequestId || ''
   readingId.value = options.readingId || ''
   apiWordId.value = options.apiWordId || ''
   apiWordIds.value = parseWordIds(options.apiWordIds)
@@ -89,7 +91,7 @@ async function checkOrNext() {
       if (!requireStudyLogin(checkOrNext)) return
       savingWord.value = true
       try {
-        await completeWordOnServer({wordId:Number(apiWord.value.id),sourceKind:readingId.value?'reading':dailyStudy.value?'daily':'independent',readingItemId:readingId.value?Number(readingId.value):null,planDate:dailyStudy.value?studyDate.value:null,planId:dailyStudy.value && planId.value?Number(planId.value):null,requestId:attemptId.value})
+        await completeWordOnServer({wordId:Number(apiWord.value.id),sourceKind:readingId.value?'reading':dailyStudy.value?'daily':'independent',readingItemId:readingId.value?Number(readingId.value):null,planDate:dailyStudy.value?studyDate.value:null,planId:dailyStudy.value && planId.value?Number(planId.value):null,questionRequestId:questionRequestId.value || null,requestId:attemptId.value})
         answered.value = true
       } catch (error) { toast(error.message || '进度保存失败，请重试') }
       finally { savingWord.value = false }

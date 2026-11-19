@@ -1,0 +1,35 @@
+<template>
+  <StudyLayout title="单词练习" :back-action="exitStudy">
+    <view class="page question-page">
+      <view v-if="loading" class="question-state">正在加载题目…</view>
+      <view v-else-if="error" class="question-state"><text>{{error}}</text><text class="retry" @tap="load">重新加载</text><text class="retry" @tap="continueToSpelling(false)">跳过，继续拼写</text></view>
+      <template v-else-if="question"><view class="question-heading"><text class="eyebrow">WORD PRACTICE</text><text class="question-title">{{question.prompt}}</text><text class="question-sub">选择一个最合适的答案</text></view><view class="question-options"><view v-for="(option,index) in question.options" :key="index" class="question-option" :class="optionClass(index)" @tap="choose(index)"><text class="option-letter">{{String.fromCharCode(65+index)}}</text><text class="option-text">{{option}}</text></view></view><view v-if="result" class="question-feedback" :class="{wrong:!result.correct}"><text class="feedback-title">{{result.correct?'回答正确':'再巩固一下'}}</text><text v-if="!result.correct" class="feedback-content">正确答案：{{String.fromCharCode(65+result.answer)}}</text><text v-if="result.explanation" class="feedback-content">{{result.explanation}}</text></view></template>
+    </view>
+    <template v-if="question && !loading" #fixed-action><view class="question-action"><button class="primary-button" :disabled="submitting || (!result && selected === null)" @tap="submitOrContinue">{{result?'继续拼写':submitting?'提交中…':'确认答案'}}</button></view></template>
+  </StudyLayout>
+</template>
+<script setup>
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import StudyLayout from '../../components/StudyLayout.vue'
+import { readingApi } from '../../services/reading-api.js'
+import { answerWordQuestion } from '../../services/study-progress-api.js'
+import { finishWordStudyStep } from '../../features/vocab/word-navigation.js'
+const loading=ref(true), error=ref(''), question=ref(null), selected=ref(null), result=ref(null), submitting=ref(false)
+let wordId='',levelId=0,query='',requestId=''
+onLoad(options=>{
+ wordId=options.apiWordId||'';levelId=Number(options.levelId)||0
+ query='from=worddetail&readingId='+encodeURIComponent(options.readingId||'')+'&apiWordId='+encodeURIComponent(wordId)+'&apiWordIds='+encodeURIComponent(options.apiWordIds||'')+'&apiWordPosition='+encodeURIComponent(options.apiWordPosition||0)+(options.study==='daily'?'&study=daily&day='+encodeURIComponent(options.day||'')+'&planId='+encodeURIComponent(options.planId||''):'')
+ requestId='wq-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
+ if(!wordId){error.value='单词信息不可用';loading.value=false;return} load()
+})
+async function load(){loading.value=true;error.value='';try{const data=await readingApi.wordQuestion(wordId,levelId);if(!data.question){continueToSpelling(false);return}question.value=data.question}catch(_){error.value='题目暂时无法加载'}finally{loading.value=false}}
+function choose(index){if(!result.value&&!submitting.value)selected.value=index}
+function optionClass(index){return {'selected':!result.value&&selected.value===index,'correct':result.value&&index===result.value.answer,'wrong':result.value&&!result.value.correct&&index===selected.value}}
+async function submitOrContinue(){if(result.value){continueToSpelling(true);return}if(selected.value===null||submitting.value)return;submitting.value=true;try{result.value=await answerWordQuestion(wordId,{levelId,questionId:question.value.id,selected:selected.value,requestId})}catch(e){uni.showToast({title:e.message||'提交失败，请重试',icon:'none'})}finally{submitting.value=false}}
+function continueToSpelling(linkResult){uni.redirectTo({url:'/pages/vocab/spell?'+query+(linkResult?'&questionRequestId='+encodeURIComponent(requestId):''),fail:()=>uni.showToast({title:'页面切换失败，请重试',icon:'none'})})}
+function exitStudy(){finishWordStudyStep()}
+</script>
+<style scoped>
+.question-page{padding-top:38rpx;padding-bottom:160rpx}.question-heading{display:flex;flex-direction:column;gap:16rpx;margin-bottom:34rpx}.question-title{font-size:34rpx;font-weight:700;line-height:1.5;color:#304766}.question-sub,.question-state{color:#8a9bb0;font-size:25rpx}.question-options{display:flex;flex-direction:column;gap:18rpx}.question-option{display:flex;align-items:center;gap:22rpx;min-height:96rpx;padding:20rpx 24rpx;border:2rpx solid #e3ebf5;border-radius:23rpx;background:#fff;color:#405574;box-sizing:border-box}.question-option.selected{border-color:#6c9af2;background:#f1f6ff}.question-option.correct{border-color:#77c9a4;background:#edf9f3}.question-option.wrong{border-color:#e88989;background:#fff3f3}.option-letter{display:flex;align-items:center;justify-content:center;flex:none;width:50rpx;height:50rpx;border-radius:14rpx;background:#eef3fa;color:#7189a7;font-weight:700}.option-text{font-size:27rpx;line-height:1.5}.question-feedback{display:flex;flex-direction:column;gap:12rpx;margin-top:28rpx;padding:24rpx;border-radius:20rpx;background:#eaf7f0;color:#438e6d}.question-feedback.wrong{background:#fff5ec;color:#a97449}.feedback-title{font-size:27rpx;font-weight:700}.feedback-content{font-size:25rpx;line-height:1.6}.question-action{padding:18rpx 32rpx calc(18rpx + env(safe-area-inset-bottom));background:#f4f7fc}.question-state{display:flex;flex-direction:column;align-items:center;gap:24rpx;margin-top:130rpx}.retry{padding:10rpx;color:#3978ef}
+</style>
