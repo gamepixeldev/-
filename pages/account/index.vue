@@ -7,7 +7,7 @@
         <text class="account-hero-arrow" @tap="openLogin">{{ user ? '' : '›' }}</text>
       </view>
 
-      <button v-if="!user" class="primary-button account-login-button" @tap="openLogin">微信登录</button>
+      <view v-if="!user" class="primary-button account-login-button" @tap="openLogin">微信登录</view>
 
       <view class="account-section-title">我的学习</view>
       <view class="account-menu">
@@ -63,3 +63,11 @@ function confirmLogout() {
   } })
 }
 </script>
+
+<style scoped>
+.account-login-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+</style>

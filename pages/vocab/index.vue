@@ -1,8 +1,7 @@
 <template>
-	<StudyLayout title="单词详解" :show-back="false">
+	<StudyLayout title="单词学习" theme-class="word-paper-theme" :show-back="false">
 		<view class="page vocab-page">
-			<view class="vocab-intro"><text class="eyebrow">VOCABULARY</text><text
-					class="large-title">每天几个词，慢慢学扎实</text></view>
+			<view class="hero-home vocab-home-hero"><view class="eyebrow">词汇精讲</view><text class="vocab-hero-title">理解词义，<br/>掌握句中作用</text><text class="vocab-hero-sub">结合词性、用法与例句，理解词汇如何参与表达。</text><view class="hero-book vocab-book">Aa</view></view>
 			<view class="card today-word-card">
 				<view class="today-card-top">
 					<view><text class="today-label">TODAY'S WORDS</text><text class="today-title">今日单词</text></view>
@@ -72,7 +71,7 @@
 	const recentWords = computed(() => recentItems.value.filter(item => item.type === 'apiWord').slice(0, 5))
 
 	onShow(async () => {
-		setReadingTabBarTheme(false, 'pages/vocab/index')
+		setReadingTabBarTheme('paper', 'pages/vocab/index')
 		const day = localDayKey()
 		if (todayKey.value !== day) { todayWords.value = []; todayLoaded.value = false }
 		todayKey.value = day
@@ -125,4 +124,42 @@
 </script>
 <style scoped>
 .today-level{display:flex;align-items:flex-end;flex-direction:column;gap:8rpx}.current-book{max-width:230rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8798ae;font-size:22rpx}.level-change{padding:14rpx 24rpx;border-radius:22rpx;background:#e4edff;color:#2866d7;font-size:25rpx;font-weight:700}
+:global(.word-paper-theme){background:#f6efdf!important}
+:global(.word-paper-theme .status-spacer),:global(.word-paper-theme .topbar){background:#f6efdf!important}
+:global(.word-paper-theme .topbar){border-bottom-color:#e5d6b8!important}
+:global(.word-paper-theme .top-title),:global(.word-paper-theme .back-arrow){color:#663b24!important}
+:global(.word-paper-theme .page-scroll){background:#f8f3e8!important}
+.vocab-page{background:#f8f3e8}
+.vocab-page .vocab-home-hero{border:2rpx solid #d7b871;background:linear-gradient(145deg,#fffaf0 0%,#f4e7ca 100%);box-shadow:0 7rpx 0 #eadbbd,0 13rpx 24rpx rgba(104,67,37,.08)}
+.vocab-page .vocab-home-hero .eyebrow{color:#9a7452}
+.vocab-page .vocab-hero-title{color:#663b24}
+.vocab-page .vocab-hero-sub{color:#927963}
+.vocab-page .vocab-home-hero .hero-book{color:#70452c;box-shadow:8rpx 10rpx 0 #d6bc81,0 12rpx 24rpx rgba(104,67,37,.12)}
+.vocab-page .today-word-card{border-color:#d7b871;background:linear-gradient(145deg,#fffdf7 0%,#f8eed9 100%);box-shadow:0 6rpx 0 #eadbbd,0 11rpx 22rpx rgba(104,67,37,.07)}
+.vocab-page .today-label{color:#98744f}
+.vocab-page .today-title{color:#663b24}
+.vocab-page .today-level .current-book{color:#927963}
+.vocab-page .level-change{background:#edf0d4;color:#70502e}
+.vocab-page .today-progress-row{color:#927963}
+.vocab-page .today-progress-row text:first-child{color:#73502f}
+.vocab-page .today-word-card .progress-track{background:#e6dcc7}
+.vocab-page .today-word-card .progress-fill{background:#b9c66f}
+.vocab-page .today-chip{background:#fffaf0;color:#79573a;border:1rpx solid #eadfc7}
+.vocab-page .today-chip-done{background:#e9efd6;color:#667143;border-color:#d6dfb4}
+.vocab-page .today-word-card .primary-button,.vocab-page .study-empty-action{background:#c4ce75;color:#653b24;box-shadow:0 7rpx 16rpx rgba(137,148,65,.2)}
+.vocab-page .today-spell-link{color:#815c3d}
+.vocab-page .favorite-entry{border-color:#e4d4b8;background:#fffdf8;box-shadow:0 5rpx 14rpx rgba(104,67,37,.05)}
+.vocab-page .shortcut-title{color:#68452e}
+.vocab-page .shortcut-meta{color:#927963}
+.vocab-page .shortcut-symbol{background:#f0e5cd;color:#896342}
+.vocab-page .shortcut-star{background:#f6e5b4;color:#a97825}
+.vocab-page .section-title{color:#663b24}
+.vocab-page .word-row{background:#fffdf8;border:1rpx solid #eadfc7;box-shadow:0 5rpx 14rpx rgba(104,67,37,.05)}
+.vocab-page .word-main{color:#68452e}
+.vocab-page .word-sub{color:#927963}
+.vocab-page .study-empty-state{border-color:#eadfc7;background:linear-gradient(150deg,#fffdf8,#f7eedc);box-shadow:0 8rpx 20rpx rgba(104,67,37,.05)}
+.vocab-page .study-empty-icon{background:#f0e5cd;color:#98744f}
+.vocab-page .study-empty-title{color:#68452e}
+.vocab-page .study-empty-copy{color:#927963}
+.vocab-page .study-empty-action{background:transparent;color:#815c3d;box-shadow:none}
 </style>

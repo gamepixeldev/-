@@ -1,5 +1,6 @@
 import { getAuthSession, logoutLocal } from './auth.js'
 import { API_BASE_URL } from '../config/api.js'
+import { logApiFailure, publicApiErrorMessage } from './api-error.js'
 
 let snapshot = null
 let snapshotUserId = null
@@ -47,9 +48,16 @@ function request(path, method = 'GET', data) {
           logoutLocal()
           reject(new Error('登录已过期，请重新登录'))
         } else if (response.statusCode >= 200 && response.statusCode < 300) resolve(response.data)
-        else reject(new Error(response.data?.error?.message || `保存失败（${response.statusCode}）`))
+        else {
+          const detail = response.data?.error?.message || response.data?.message || ''
+          logApiFailure({ method, url: API_BASE_URL + '/api/v1/me/' + path, statusCode: response.statusCode, detail })
+          reject(new Error(publicApiErrorMessage(response.statusCode)))
+        }
       },
-      fail() { reject(new Error('网络连接失败，进度尚未保存')) }
+      fail(error) {
+        logApiFailure({ method, url: API_BASE_URL + '/api/v1/me/' + path, detail: error.errMsg || 'network failure' })
+        reject(new Error('网络连接失败，进度尚未保存'))
+      }
     })
   })
 }

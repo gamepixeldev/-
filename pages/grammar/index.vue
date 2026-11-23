@@ -1,7 +1,7 @@
 <template>
   <StudyLayout title="语法学习" :show-back="false" :scroll-top="scrollTop" @load-more="loadMore">
     <view class="page grammar-page">
-      <view class="hero-home grammar-home-hero"><view class="eyebrow">GRAMMAR NOTES</view><text class="grammar-hero-title">理解规则，<br/>再把句子说清楚。</text><view class="hero-book grammar-book">文</view></view>
+      <view class="hero-home grammar-home-hero"><view class="eyebrow">语法精讲</view><text class="grammar-hero-title">解析句子成分，<br/>掌握语法规则。</text><text class="grammar-hero-sub">从结构关系到实际用法，理解句子如何构成。</text><view class="hero-book grammar-book">文</view></view>
       <view class="filters grammar-filters"><text v-for="filter in filters" :key="filter" class="filter" :class="{on: selectedFilter === filter}" @tap="selectFilter(filter)">{{ filter }}</text></view>
       <view v-if="loading && !lessons.length" class="grammar-state">正在加载…</view>
       <view v-else-if="loadError && !lessons.length" class="grammar-state"><text>语法课程暂时无法加载</text><text class="grammar-retry" @tap="refreshLessons">重新加载　›</text></view>

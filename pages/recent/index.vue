@@ -56,8 +56,17 @@ async function openItem(item) {
   } catch (error) { uni.showToast({title:error.message || '无法打开练习',icon:'none'}) }
 }
 async function restartPuzzle(item) {
-  try { await savePuzzleOnServer(item.puzzleSetId, 0, true); uni.navigateTo({url:'/pages/puzzle/play?id=' + item.puzzleSetId + '&sentence=0'}) }
-  catch (error) { uni.showToast({title:error.message || '重置失败',icon:'none'}) }
+  uni.showModal({
+    title: '从头开始练习？',
+    content: '当前拼句进度将会清零。',
+    confirmText: '从头开始',
+    cancelText: '取消',
+    success: async result => {
+      if (!result.confirm) return
+      try { await savePuzzleOnServer(item.puzzleSetId, 0, true); uni.navigateTo({url:'/pages/puzzle/play?id=' + item.puzzleSetId + '&sentence=0'}) }
+      catch (error) { uni.showToast({title:error.message || '重置失败',icon:'none'}) }
+    }
+  })
 }
 async function clearRecent() {
   if (!getAuthSession()) return

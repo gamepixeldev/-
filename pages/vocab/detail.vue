@@ -1,12 +1,16 @@
 <template>
-  <StudyLayout v-if="ready && apiWord" title="单词详解" :scroll-top="scrollTop">
-    <view class="page word-detail-page" :class="{'has-fixed-action': !readOnly}"><view class="word-hero"><view class="word-hero-top"><view class="word-source"><text class="eyebrow">{{ dailyStudy ? '今日单词' : readingId ? '本文重点词汇' : '单词详解' }}</text><text v-if="apiWordIds.length" class="word-source-progress">{{ apiWordPosition + 1 }}/{{ apiWordIds.length }}</text></view><text class="favorite-toggle" :class="{active:isFavorite}" @tap="toggleFavorite">{{ isFavorite ? '★' : '☆' }}</text></view><text class="word-display">{{ currentWord.word }}</text><view class="pronounce-row"><text class="pronunciation">{{ currentWord.ipa }}</text></view><view class="word-badges"><text v-if="!currentWord.senses?.length" class="tag">{{ currentWord.pos }}</text><text v-if="currentWord.frequency" class="tag">{{ currentWord.frequency }}</text><text v-if="dailyStudy && isLearned && !isTodayDone" class="tag prior-learned-tag">曾学过 · 今日待练</text><text v-else-if="isLearned" class="tag learned-tag">✓ 已学完</text></view><view v-if="currentWord.senses?.length" class="word-senses"><view v-for="(sense,index) in currentWord.senses" :key="index" class="word-sense"><text class="sense-pos">{{ sense.partOfSpeech || '释义' }}</text><text class="meaning">{{ sense.meaning }}</text></view></view><text v-else class="meaning">{{ currentWord.meaning }}</text></view><view v-if="versionOptions.length" class="version-picker"><text>{{ versionName }}</text><text v-if="versionOptions.length > 1" @tap="chooseVersion">切换版本 ›</text></view><view v-if="content.type === 'officialAccount'" class="card source-card"><text class="detail-label">公众号文章</text><text class="card-title">{{ content.title || '查看关联的公众号文章' }}</text><text class="card-sub">{{ content.summary || '词汇详解内容来自关联的公众号文章。' }}</text><button class="source-button" @tap="openOfficialArticle(content)">阅读公众号原文</button></view><StructuredWordDetail v-else-if="content.type === 'structured'" :sections="content.sections || []" @select-section="scrollToSection" /><rich-text v-else class="word-detail-content" :nodes="content.html" /><view class="detail-feedback"><FeedbackEntry target-type="word" :target-id="apiWord.id" :target-title="currentWord.word" /></view></view>
-    <template v-if="!readOnly || searchEntry" #fixed-action><view class="fixed-word-action"><button class="primary-button" @tap="beginSpelling">{{ Number(apiWord.questionCount) ? '下一步 · 配套练习' : '下一步 · 拼写练习' }}</button></view></template>
+  <StudyLayout v-if="ready && apiWord" ref="studyLayoutRef" title="单词详解" theme-class="word-paper-theme">
+    <view class="page word-detail-page" :class="{ 'has-fixed-action': !readOnly || searchEntry }"><view class="word-hero"><view class="word-hero-top"><view class="word-source"><text class="eyebrow">{{ dailyStudy ? '今日单词' : readingId ? '本文重点词汇' : '单词详解' }}</text><text v-if="apiWordIds.length" class="word-source-progress">{{ apiWordPosition + 1 }}/{{ apiWordIds.length }}</text></view><text class="favorite-toggle" :class="{active:isFavorite}" @tap="toggleFavorite">{{ isFavorite ? '★' : '☆' }}</text></view><text class="word-display">{{ currentWord.word }}</text><view class="pronounce-row"><text class="pronunciation">{{ currentWord.ipa }}</text></view><view class="word-badges"><text v-if="!currentWord.senses?.length" class="tag">{{ currentWord.pos }}</text><text v-if="currentWord.frequency" class="tag">{{ currentWord.frequency }}</text><text v-if="dailyStudy && isLearned && !isTodayDone" class="tag prior-learned-tag">曾学过 · 今日待练</text><text v-else-if="isLearned" class="tag learned-tag">✓ 已学完</text></view><view v-if="currentWord.senses?.length" class="word-senses"><view v-for="(sense,index) in currentWord.senses" :key="index" class="word-sense"><text class="sense-pos">{{ sense.partOfSpeech || '释义' }}</text><text class="meaning">{{ sense.meaning }}</text></view></view><text v-else class="meaning">{{ currentWord.meaning }}</text></view><view v-if="versionOptions.length" class="version-picker"><text>{{ versionName }}</text><text v-if="versionOptions.length > 1" @tap="chooseVersion">切换版本 ›</text></view><view v-if="content.type === 'officialAccount'" class="card source-card"><text class="detail-label">公众号文章</text><text class="card-title">{{ content.title || '查看关联的公众号文章' }}</text><text class="card-sub">{{ content.summary || '词汇详解内容来自关联的公众号文章。' }}</text><button class="source-button" @tap="openOfficialArticle(content)">阅读公众号原文</button></view><StructuredWordDetail v-else-if="content.type === 'structured'" :sections="content.sections || []" @scroll-to-section="scrollToSection" /><rich-text v-else class="word-detail-content" :nodes="content.html" /><view class="detail-feedback"><FeedbackEntry target-type="word" :target-id="apiWord.id" :target-title="currentWord.word" /></view></view>
+    <template v-if="!readOnly || searchEntry" #fixed-action>
+      <view class="word-detail-fixed-action">
+        <button class="primary-button" @tap="beginSpelling">{{ Number(apiWord.questionCount) ? '下一步 · 配套练习' : '下一步 · 拼写练习' }}</button>
+      </view>
+    </template>
   </StudyLayout>
   <StudyLayout v-else title="单词详解"><view class="page"><view class="card word-empty"><text class="card-title">{{ loadError || '正在加载单词…' }}</text></view></view></StudyLayout>
 </template>
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import FeedbackEntry from '../../components/FeedbackEntry.vue'
@@ -18,6 +22,7 @@ import { cachedVocabularyBook } from '../../services/vocabulary-book.js'
 import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, setWordFavoriteOnServer } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
 const ready = ref(false)
+const studyLayoutRef = ref(null)
 const loadError = ref('')
 const readOnly = ref(false)
 const searchEntry = ref(false)
@@ -28,7 +33,6 @@ const apiWord = ref(null)
 const readingId = ref('')
 const apiWordIds = ref([])
 const apiWordPosition = ref(0)
-const scrollTop = ref(0)
 onLoad(options => {
   searchEntry.value = options.from === 'search'
   readOnly.value = options.readonly === '1' && !searchEntry.value
@@ -84,26 +88,37 @@ async function toggleFavorite() {
   }
 }
 function beginSpelling() { if (!requireStudyLogin(beginSpelling)) return; const query='from=worddetail&readingId='+encodeURIComponent(readingId.value)+'&apiWordId='+encodeURIComponent(apiWord.value.id)+'&apiWordIds='+encodeURIComponent(apiWordIds.value.join(','))+'&apiWordPosition='+apiWordPosition.value+(dailyStudy.value?'&study=daily&day='+encodeURIComponent(studyDate.value)+'&planId='+encodeURIComponent(planId.value):''); const hasQuestion=Number(apiWord.value.questionCount)>0; const path=hasQuestion?'/pages/vocab/question?'+query+'&levelId='+encodeURIComponent(apiWord.value.detailVersionLevelId || 0):'/pages/vocab/spell?'+query; uni.redirectTo({url:path,fail:()=>uni.showToast({title:'页面切换失败，请重试',icon:'none'})}) }
-function scrollToSection(sectionKey) {
-  const targetId = '#word-section-' + sectionKey
-  const query = uni.createSelectorQuery()
-  query.select(targetId).boundingClientRect()
-  query.select('#study-scroll-container').boundingClientRect()
-  query.select('#study-scroll-container').scrollOffset()
-  query.exec(([targetRect, containerRect, scrollOffset]) => {
-    if (!targetRect || !containerRect) return
-    const currentTop = Number(scrollOffset?.scrollTop) || 0
-    const nextTop = Math.max(0, currentTop + targetRect.top - containerRect.top - 10)
-    if (Math.abs(nextTop - scrollTop.value) < 1) {
-      scrollTop.value = nextTop > 0 ? nextTop - 1 : 1
-      nextTick(() => { scrollTop.value = nextTop })
-      return
-    }
-    scrollTop.value = nextTop
-  })
+function scrollToSection(position) {
+  studyLayoutRef.value?.scrollToViewportTop(position)
 }
 </script>
 
 <style scoped>
-.version-picker{display:flex;align-items:center;justify-content:space-between;margin:24rpx 0;color:#8495aa;font-size:24rpx}.version-picker text:last-child{color:#3978ef;padding:10rpx}
+.version-picker{display:flex;align-items:center;justify-content:space-between;margin:22rpx 2rpx 20rpx;padding:14rpx 18rpx;border:1rpx solid #e6d7bb;border-radius:16rpx;background:#fffaf0;color:#866d53;font-size:23rpx}.version-picker text:last-child{padding:8rpx 12rpx;border-radius:12rpx;background:#edf0d4;color:#73502f;font-weight:650}
+:global(.word-paper-theme){background:#f6efdf!important}
+:global(.word-paper-theme .status-spacer),:global(.word-paper-theme .topbar){background:#f6efdf!important}
+:global(.word-paper-theme .topbar){border-bottom-color:#e5d6b8!important}
+:global(.word-paper-theme .top-title),:global(.word-paper-theme .back-arrow){color:#663b24!important}
+:global(.word-paper-theme .top-action){color:#896344!important}
+:global(.word-paper-theme .page-scroll){background:#f8f3e8!important}
+.word-detail-page{background:#f8f3e8}
+.word-detail-page.has-fixed-action{padding-bottom:40rpx!important}
+.word-detail-page .word-hero{border:2rpx solid #d7b871!important;border-radius:26rpx!important;background:linear-gradient(145deg,#fffaf0 0%,#f6e9cf 100%)!important;box-shadow:0 7rpx 0 #eadbbd,0 13rpx 24rpx rgba(104,67,37,.08)}
+.word-detail-page .eyebrow{color:#9a7452}
+.word-detail-page .word-display{color:#663b24}
+.word-detail-page .pronunciation{color:#987c66}
+.word-detail-page .word-source-progress{background:#edf0d4;color:#72502e}
+.word-detail-page .favorite-toggle{background:#fffdf6;color:#9c886f}
+.word-detail-page .favorite-toggle.active{background:#f6e5b4;color:#a97825}
+.word-detail-page .sense-pos{background:#e9edcf;color:#6f7542}
+.word-detail-page .meaning{color:#70482f}
+.word-detail-page .tag{background:#f1e8d7;color:#8a6c4e}
+.word-detail-page .prior-learned-tag{background:#f7e8c7;color:#8e6c32}
+.word-detail-page .learned-tag{background:#e9efd6;color:#667143}
+.word-detail-page .word-detail-content{color:#644933}
+.word-detail-page .source-card{border:1rpx solid #e4d3b1;background:#fffaf0;box-shadow:0 6rpx 16rpx rgba(104,67,37,.06)}
+.word-detail-page .source-button{background:#c4ce75;color:#653b24}
+:global(.word-paper-theme .detail-feedback .feedback-entry){color:#927962}
+.word-detail-fixed-action{flex:none;padding:16rpx 30rpx calc(18rpx + env(safe-area-inset-bottom));border-top:1rpx solid #e4d4b4;background:#f8f3e8f5}
+.word-detail-fixed-action .primary-button{height:88rpx;line-height:88rpx;background:#c4ce75;color:#653b24;box-shadow:0 7rpx 16rpx rgba(137,148,65,.22)}
 </style>

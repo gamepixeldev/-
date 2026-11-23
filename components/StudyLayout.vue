@@ -8,17 +8,18 @@
       <view class="top-action"><slot name="action" /></view>
     </view>
     <view v-else class="practice-head" :style="headerStyle"><view class="back-hit" @tap="goBack"><text class="back-arrow">‹</text></view><text class="practice-heading">{{ title }}</text><text class="step-count">{{ step }}/{{ total }}</text></view>
-    <scroll-view id="study-scroll-container" class="page-scroll" scroll-y :scroll-top="scrollTop" :scroll-into-view="scrollIntoView" :show-scrollbar="false" lower-threshold="100" @scrolltolower="$emit('load-more')">
+    <scroll-view id="study-scroll-container" class="page-scroll" scroll-y :scroll-top="internalScrollTop === null ? scrollTop : internalScrollTop" :scroll-into-view="scrollIntoView" :show-scrollbar="false" lower-threshold="100" @scroll="trackScroll" @scrolltolower="$emit('load-more')">
       <slot />
     </scroll-view>
     <slot name="fixed-action" />
+    <slot name="bottom-ad" />
     <slot name="overlay" />
   </view>
   <view v-if="toast" class="toast">{{ toast }}</view>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { getCurrentInstance, nextTick, ref } from 'vue'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -36,7 +37,31 @@ defineEmits(['load-more'])
 
 const statusSpacerStyle = ref({})
 const headerStyle = ref({})
+const internalScrollTop = ref(null)
+const currentScrollTop = ref(0)
+const instance = getCurrentInstance()
 let lastBackAt = 0
+
+function trackScroll(event) {
+  currentScrollTop.value = Number(event?.detail?.scrollTop) || 0
+}
+
+function scrollToViewportTop(position) {
+  const query = uni.createSelectorQuery().in(instance.proxy)
+  query.select('#study-scroll-container').boundingClientRect()
+  query.select('#study-scroll-container').scrollOffset()
+  query.exec(([containerRect, scrollOffset]) => {
+    const sectionTop = Number(position?.sectionTop)
+    const navHeight = Number(position?.navHeight)
+    if (!containerRect || !Number.isFinite(sectionTop) || !Number.isFinite(navHeight)) return
+    const actualTop = Number(scrollOffset?.scrollTop ?? currentScrollTop.value) || 0
+    const nextTop = Math.max(0, actualTop + sectionTop - containerRect.top - navHeight - 12)
+    internalScrollTop.value = nextTop + 1
+    nextTick(() => { internalScrollTop.value = nextTop })
+  })
+}
+
+defineExpose({ scrollToViewportTop })
 
 function updateSafeArea() {
   // #ifdef MP-WEIXIN
