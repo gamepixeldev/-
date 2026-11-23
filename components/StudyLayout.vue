@@ -8,7 +8,7 @@
       <view class="top-action"><slot name="action" /></view>
     </view>
     <view v-else class="practice-head" :style="headerStyle"><view class="back-hit" @tap="goBack"><text class="back-arrow">‹</text></view><text class="practice-heading">{{ title }}</text><text class="step-count">{{ step }}/{{ total }}</text></view>
-    <scroll-view class="page-scroll" scroll-y :scroll-top="scrollTop" :scroll-into-view="scrollIntoView" :show-scrollbar="false" lower-threshold="100" @scrolltolower="$emit('load-more')">
+    <scroll-view id="study-scroll-container" class="page-scroll" scroll-y :scroll-top="scrollTop" :scroll-into-view="scrollIntoView" :show-scrollbar="false" lower-threshold="100" @scrolltolower="$emit('load-more')">
       <slot />
     </scroll-view>
     <slot name="fixed-action" />
