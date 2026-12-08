@@ -1,6 +1,6 @@
 <template>
   <StudyLayout v-if="ready" title="拼写练习" theme-class="word-paper-theme" immersive :step="apiWordPosition+1" :total="apiWordIds.length" :toast="toastMessage" :back-action="exitSpelling">
-    <view class="page spell-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width:progressPercent + '%'}"></view></view></view><view class="spell-prompt"><text class="eyebrow">根据中文释义拼出单词</text><view v-if="currentWord.senses?.length" class="spell-senses"><text v-for="(sense,index) in currentWord.senses" :key="index">{{ sense.partOfSpeech }}　{{ sense.meaning }}</text></view><text v-else class="spell-meaning">{{ currentWord.pos }}　{{ currentWord.meaning }}</text><text class="hint-link" @tap="requestAnswerHint">需要提示？</text></view><view class="card spelling-card"><view class="letter-slots"><view v-for="(letter,i) in slots" :key="i" class="letter-slot" :class="{'answer-correct':checked && positions[i],'answer-wrong':checked && !positions[i]}" @tap="removeLetter(i)">{{ letter || '' }}</view></view><view class="letter-bank"><button v-for="(letter,i) in letterBank" :key="i" class="letter-key" :disabled="usedLetters.includes(i) || answered" @tap="addLetter(i)">{{ letter }}</button></view><view v-if="checked" class="explanation" :class="{'feedback-wrong':!correct}"><text class="explanation-title">{{ correct ? (from === 'worddetail' ? '拼写正确，本词已学完！' : '拼写正确！') : '标红的字母位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ currentWord.word }}　{{ currentWord.meaning }}</text></view></view><view class="spell-action"><button class="primary-button" @tap="checkOrNext">{{ actionLabel }}</button></view></view>
+    <view class="page spell-page"><view class="progress-row"><view class="progress-track"><view class="progress-fill" :style="{width:progressPercent + '%'}"></view></view></view><view class="spell-prompt"><text class="eyebrow">根据中文释义拼出单词</text><view v-if="currentWord.senses?.length" class="spell-senses"><text v-for="(sense,index) in currentWord.senses" :key="index">{{ sense.partOfSpeech }}　{{ sense.meaning }}</text></view><text v-else class="spell-meaning">{{ currentWord.pos }}　{{ currentWord.meaning }}</text><text class="hint-link" @tap="requestAnswerHint">需要提示？</text></view><view class="card spelling-card"><view class="letter-slots"><template v-for="(token,i) in answerTokens" :key="token.id"><view v-if="token.type === 'letter'" class="letter-slot" :class="{'answer-correct':checked && positions[i],'answer-wrong':checked && !positions[i]}" @tap="removeLetter(i)">{{ slotLabel(i) }}</view><view v-else class="fixed-separator" :class="{'space-separator':token.type === 'space','ellipsis-separator':token.type === 'ellipsis','punctuation-separator':token.type === 'punctuation'}">{{ token.type === 'space' ? '空格' : token.value }}</view></template></view><view class="letter-bank"><button v-for="token in letterBank" :key="token.id" class="letter-key" :disabled="usedLetters.includes(token.id) || answered" @tap="addLetter(token.id)">{{ token.value }}</button></view><view v-if="checked" class="explanation" :class="{'feedback-wrong':!correct}"><text class="explanation-title">{{ correct ? (from === 'worddetail' ? '拼写正确，本词已学完！' : '拼写正确！') : '标红的字母位置不对，调整后再试' }}</text><text v-if="correct" class="explanation-text">{{ currentWord.word }}　{{ currentWord.meaning }}</text></view></view><view class="spell-action"><button class="primary-button" @tap="checkOrNext">{{ actionLabel }}</button></view></view>
     <RewardedHintAnswer :model="answerModal" @close="closeAnswerModal" />
   </StudyLayout>
   <StudyLayout v-else title="拼写练习"><view class="page"><view class="card word-empty"><text class="card-title">{{ loadError || '正在加载单词…' }}</text></view></view></StudyLayout>
@@ -21,6 +21,10 @@
 .spell-page .letter-bank{gap:15rpx}
 .spell-page .letter-key{min-width:74rpx;height:78rpx;border:2rpx solid #d9bd83;border-radius:19rpx;background:#fffaf0;color:#68452e;font-size:31rpx;line-height:72rpx;box-shadow:0 6rpx 0 #e7d5b2}
 .spell-page .letter-key[disabled]{border-color:#e8dfcd;background:#f2eee4;color:#b6a994;box-shadow:0 4rpx 0 #e9e1d2;opacity:.58}
+.spell-page .fixed-separator{display:flex;flex:none;align-items:center;justify-content:center;height:68rpx;color:#98744f;font-size:30rpx;font-weight:700}
+.spell-page .space-separator{min-width:70rpx;padding:0 8rpx;border:1rpx dashed #d9bd83;border-radius:12rpx;background:#f5edda;font-size:17rpx;font-weight:600;letter-spacing:1rpx}
+.spell-page .ellipsis-separator{min-width:58rpx;letter-spacing:-3rpx}
+.spell-page .punctuation-separator{min-width:30rpx}
 .spell-page .explanation{border:1rpx solid #d1d9ae;background:#eff2df;color:#617044}
 .spell-page .explanation.feedback-wrong{border-color:#e2c2a4;background:#fbefe2}
 .spell-action{margin:30rpx 0 18rpx}
@@ -60,6 +64,7 @@ const questionRequestId = ref('')
 const questionSessionId = ref('')
 const currentWord = computed(() => ({word:apiWord.value?.headword || '',ipa:apiWord.value?.ipa || '',pos:apiWord.value?.partOfSpeech || '',meaning:apiWord.value?.meaning || '',senses:apiWord.value?.senses || []}))
 const slots = ref([])
+const answerTokens = ref([])
 const letterBank = ref([])
 const usedLetters = ref([])
 const answered = ref(false)
@@ -100,18 +105,60 @@ onLoad(options => {
 })
 onUnmounted(() => clearTimeout(toastTimer))
 function toast(message) { toastMessage.value = message; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastMessage.value = '' },1800) }
-function setupSpell() { const letters = [...String(apiWord.value?.headword || '').toLowerCase()]; slots.value = Array(letters.length).fill(''); letterBank.value = letters.sort(() => Math.random() - .5); usedLetters.value = []; answered.value = false; correct.value = false; checked.value = false; positions.value = []; attemptId.value = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) }
-function addLetter(index) { if (usedLetters.value.includes(index) || answered.value) return; const empty = slots.value.indexOf(''); if (empty < 0) return; slots.value[empty] = letterBank.value[index]; usedLetters.value.push(index); checked.value = false }
-function removeLetter(index) { if (answered.value || !slots.value[index]) return; const letter = slots.value[index]; const bankIndex = letterBank.value.findIndex((entry,i) => entry === letter && usedLetters.value.includes(i)); if (bankIndex >= 0) usedLetters.value = usedLetters.value.filter(i => i !== bankIndex); slots.value[index] = ''; checked.value = false }
+function tokenizeAnswer(value) {
+  const source = String(value || '').toLowerCase()
+  const tokens = []
+  for (let index = 0; index < source.length;) {
+    const rest = source.slice(index)
+    if (rest.startsWith('...') || source[index] === '…') {
+      tokens.push({ value: '...', type: 'ellipsis' })
+      index += source[index] === '…' ? 1 : 3
+    } else if (/\s/.test(source[index])) {
+      while (index < source.length && /\s/.test(source[index])) index++
+      tokens.push({ value: ' ', type: 'space' })
+    } else {
+      const value = Array.from(source.slice(index))[0]
+      tokens.push({ value, type: /^[a-z0-9]$/.test(value) ? 'letter' : 'punctuation' })
+      index += value.length
+    }
+  }
+  return tokens.map((token, id) => ({ ...token, id }))
+}
+function setupSpell() {
+  answerTokens.value = tokenizeAnswer(apiWord.value?.headword || '')
+  slots.value = answerTokens.value.map(token => token.type === 'letter' ? null : token.id)
+  letterBank.value = answerTokens.value.filter(token => token.type === 'letter').sort(() => Math.random() - .5)
+  usedLetters.value = []; answered.value = false; correct.value = false; checked.value = false; positions.value = []
+  attemptId.value = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+}
+function slotLabel(index) {
+  const tokenId = slots.value[index]
+  return tokenId === null ? '' : answerTokens.value[tokenId]?.value || ''
+}
+function addLetter(tokenId) {
+  if (usedLetters.value.includes(tokenId) || answered.value) return
+  const empty = slots.value.indexOf(null)
+  if (empty < 0) return
+  slots.value[empty] = tokenId
+  usedLetters.value.push(tokenId)
+  checked.value = false
+}
+function removeLetter(index) {
+  if (answered.value || slots.value[index] === null) return
+  const tokenId = slots.value[index]
+  usedLetters.value = usedLetters.value.filter(id => id !== tokenId)
+  slots.value[index] = null
+  checked.value = false
+}
 async function checkOrNext() {
   if (savingWord.value) return
   if (!answered.value) {
-    if (slots.value.includes('')) { toast('请先填完所有字母'); return }
+    if (slots.value.includes(null)) { toast('请先填完所有字母'); return }
     try {
-      const answer = String(apiWord.value.headword || '').toLowerCase()
-      const typed = slots.value.join('').toLowerCase()
-      correct.value = typed === answer
-      positions.value = [...typed].map((letter,index) => letter === [...answer][index])
+      const tokensById = new Map(answerTokens.value.map(token => [token.id, token]))
+      const typed = slots.value.map(tokenId => tokensById.get(tokenId))
+      correct.value = typed.every((token, index) => token?.value === answerTokens.value[index]?.value)
+      positions.value = typed.map((token, index) => token?.value === answerTokens.value[index]?.value)
     } catch (error) { toast(error.message || '检查失败，请重试'); return }
     checked.value = true
     if (correct.value && from.value === 'worddetail') {
