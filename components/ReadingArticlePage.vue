@@ -4,9 +4,9 @@
       <view class="article-heading"><text class="eyebrow">{{ article.level }}　·　{{ article.minutes }} MIN READ</text><text class="large-title">{{ article.title }}</text><text v-if="!isExternal" class="article-translation">{{ article.translation }}</text></view>
       <view class="story-banner" :class="[article.theme, {'has-detail-image': article.detailImageUrl}]"><image v-if="article.detailImageUrl" class="story-cover-image" :src="article.detailImageUrl" mode="aspectFill" /><template v-else><text class="story-emoji">{{ article.icon }}</text><text class="story-banner-title">{{ article.title }}</text></template></view>
       <view v-if="Boolean(apiArticle.narrationUrl)" class="listen-card">
-        <view class="listen-main" @tap="toggleNarration"><text class="listen-play">{{ playing ? 'Ⅱ' : '▶' }}</text><view><text class="listen-title">文章朗读</text><text class="listen-caption">{{ playing ? '正在播放' : '听原音 · 随文阅读' }}</text></view></view>
+        <view class="listen-main" @tap="toggleNarration()"><text class="listen-play">{{ playing ? 'Ⅱ' : '▶' }}</text><view><text class="listen-title">文章朗读</text><text class="listen-caption">{{ playing ? '正在播放' : '听原音 · 随文阅读' }}</text></view></view>
         <text v-if="hasCues" class="follow-entry" @tap="openFollow(0)">逐句跟读 ›</text>
-        <text v-if="availableSpeeds.length > 1" class="speed-pill" @tap="cycleSpeed">{{ speed }}×</text>
+        <text v-if="availableSpeeds.length > 1" class="speed-pill" @tap="cycleSpeed()">{{ speed }}×</text>
       </view>
       <view class="reading-text"><view v-for="(paragraph,p) in article.paragraphs" :key="p" class="paragraph"><template v-if="showAllTranslations"><view v-for="(sentence,s) in paragraph" :key="s" class="sentence-translation-block"><text class="sentence sentence-tappable" :class="{'sentence-playing':playing && activeSentence === flatIndex(p,s)}" @tap.stop="showSentenceTranslation(p,s)">{{ formatEnglish(sentence) }}</text><text v-if="article.sentenceTranslations?.[p]?.[s]" class="sentence-translation-line">{{ article.sentenceTranslations[p][s] }}</text></view></template><template v-else><text v-for="(sentence,s) in paragraph" :key="s" class="sentence sentence-tappable" :class="{'sentence-playing':playing && activeSentence === flatIndex(p,s)}" @tap.stop="showSentenceTranslation(p,s)">{{ formatEnglish(sentence) }}{{ s < paragraph.length - 1 ? '\u00a0' : '' }}</text></template><text v-if="!showAllTranslations" class="paragraph-translation-toggle" :class="{active:paragraphTranslations[p]}" @tap.stop="toggleParagraphTranslation(p)">译</text><text v-if="paragraphTranslations[p]" class="translation-line paragraph-translation-reveal">{{ article.translations[p] }}</text></view></view>
       <view v-if="copyrightNote" class="copyright-note"><text>{{ copyrightNote }}</text></view>
@@ -15,12 +15,12 @@
       <view v-if="latestPractice !== null" class="article-practice-result" @tap="openPracticeReport"><text>上次阅读理解</text><text>答对 {{ latestPractice.correctCount }}/{{ latestPractice.totalCount }} 题　›</text></view>
       <view class="reading-completion"><button class="primary-button" :class="{'reading-done':readingCompleted}" @tap="completeReading">{{ readingCompleted ? '✓ 已完成阅读' : '阅读完成' }}</button></view><FeedbackEntry target-type="reading" :target-id="apiArticle.id" :target-title="article.title" /><view class="bottom-spacer"></view>
     </view>
-    <template #overlay><view v-if="readingCompleted && hasSentenceTranslations" class="reading-translation-float" :class="{active:showAllTranslations}" :aria-label="showAllTranslations ? '收起全文译文' : '显示全文译文'" @tap="showAllTranslations=!showAllTranslations"><text>{{ showAllTranslations ? '英' : '译' }}</text></view><view v-if="selectedSentence !== null" class="translation-sheet-mask" :class="{'is-closing':sheetClosing}" @tap="closeSentenceTranslation"><view class="translation-sheet" @tap.stop><view class="translation-sheet-grabber"></view><view class="translation-sheet-heading"><text>句子翻译</text><text class="translation-sheet-close" @tap="closeSentenceTranslation">×</text></view><text class="translation-sheet-english">{{ selectedSentence.english }}</text><text class="translation-sheet-chinese">{{ selectedSentence.translation || '这句话的翻译暂未添加' }}</text>
+    <template #overlay><view v-if="readingCompleted && hasSentenceTranslations" class="reading-translation-float" :class="{active:showAllTranslations}" :aria-label="showAllTranslations ? '收起全文译文' : '显示全文译文'" @tap="showAllTranslations=!showAllTranslations"><text>{{ showAllTranslations ? '英' : '译' }}</text></view><view v-if="selectedSentence !== null" class="translation-sheet-mask" :class="{'is-closing':sheetClosing}" @tap="closeSentenceTranslation"><view class="translation-sheet" @tap.stop="ignoreTap"><view class="translation-sheet-grabber"></view><view class="translation-sheet-heading"><text>句子翻译</text><text class="translation-sheet-close" @tap="closeSentenceTranslation">×</text></view><text class="translation-sheet-english">{{ selectedSentence.english }}</text><text class="translation-sheet-chinese">{{ selectedSentence.translation || '这句话的翻译暂未添加' }}</text>
         <view v-if="Boolean(apiArticle.narrationUrl) && hasCues" class="sheet-actions"><text @tap="playSentence(selectedSentence.index)">▶ 听原音</text><text @tap="openFollow(selectedSentence.index)">🎙 跟读</text></view></view></view>
-      <view v-if="followIndex !== null" class="translation-sheet-mask" @tap="closeFollow"><view class="translation-sheet follow-sheet" @tap.stop>
+      <view v-if="followIndex !== null" class="translation-sheet-mask" @tap="closeFollow"><view class="translation-sheet follow-sheet" @tap.stop="ignoreTap">
         <view class="translation-sheet-grabber"></view><view class="translation-sheet-heading"><text>逐句跟读 {{ followIndex + 1 }}/{{ flatSentences.length }}</text><text class="translation-sheet-close" @tap="closeFollow">×</text></view>
         <text class="translation-sheet-english">{{ flatSentences[followIndex]?.english }}</text>
-        <view class="follow-actions"><text @tap="playSentence(followIndex)">▶ 听原音</text><text class="record-action" @tap="toggleRecording">{{ recording ? '■ 停止录音' : '🎙 开始跟读' }}</text><text v-if="recordedPath" @tap="playRecording">▷ 回听</text></view>
+        <view class="follow-actions"><text @tap="playSentence(followIndex)">▶ 听原音</text><text class="record-action" @tap="toggleRecording()">{{ recording ? '■ 停止录音' : '🎙 开始跟读' }}</text><text v-if="recordedPath" @tap="playRecording()">▷ 回听</text></view>
         <view class="follow-nav"><text @tap="moveFollow(-1)">上一句</text><text @tap="moveFollow(1)">下一句 ›</text></view>
       </view></view></template>
   </StudyLayout>
@@ -53,31 +53,83 @@ const availableSpeeds = computed(() => [0.75, 1, 1.25].filter(rate => rate === 1
 function narrationUrl(rate = 1) { return rate === 1 ? props.apiArticle.narrationUrl : props.apiArticle.narrationVariants?.[String(rate)] }
 let fullNarration = false
 const followIndex = ref(null), recording = ref(false), recordedPath = ref('')
-let audio = null, recorder = null, recordingActive = false, segmentEnd = null, recordingAllowed = false
+let audio = null, recorder = null, recordingActive = false, segmentEnd = null
+let segmentTimer = null, startupTimer = null
 function flatIndex(p,s) { return flatSentences.value.findIndex(item => item.p === p && item.s === s) }
+function clearAudioTimers() {
+  clearTimeout(segmentTimer); clearTimeout(startupTimer)
+  segmentTimer = null; startupTimer = null
+}
 function stopPlayback() {
-  if (audio) { const old = audio; audio = null; old.stop(); old.destroy() }
+  clearAudioTimers()
+  if (audio) {
+    const old = audio; audio = null
+    try { old.stop() } catch (_) {}
+    try { old.destroy() } catch (_) {}
+  }
   playing.value = false; activeSentence.value = -1; segmentEnd = null; fullNarration = false
 }
 function startAudio(url, start = 0, end = null, rate = 1, narration = false) {
   if (!url) return
   stopPlayback()
   const context = uni.createInnerAudioContext()
-  audio = context; segmentEnd = end; fullNarration = narration; context.src = url
-  context.onCanplay(() => { if (audio !== context) return; if (start > 0) context.seek(start) })
-  context.onPlay(() => { if (audio === context) playing.value = true })
+  audio = context; segmentEnd = end; fullNarration = narration
+  let prepared = false, started = false, seeking = false
+  const finish = () => { if (audio === context) stopPlayback() }
+  const beginSegment = () => {
+    if (audio !== context || started) return
+    started = true; seeking = false
+    clearTimeout(startupTimer)
+    if (end !== null) segmentTimer = setTimeout(finish, Math.max(0, (end - start) * 1000))
+  }
+  const prepare = () => {
+    if (audio !== context || prepared) return
+    prepared = true
+    if (start > 0) {
+      seeking = true
+      context.pause()
+      context.seek(start)
+    }
+  }
+  context.onCanplay(prepare)
+  if (typeof context.onSeeked === 'function') context.onSeeked(() => {
+    if (audio !== context || !seeking) return
+    seeking = false
+    context.play()
+  })
+  context.onPlay(() => {
+    if (audio !== context) return
+    if (start > 0 && !prepared) { context.pause(); prepare(); return }
+    if (seeking) return
+    playing.value = true
+    beginSegment()
+  })
   context.onTimeUpdate(() => {
     if (audio !== context) return
-    const time = context.currentTime
-    if (segmentEnd !== null && time >= segmentEnd) { stopPlayback(); return }
+    const time = Number(context.currentTime) || 0
+    if (seeking && time >= start && time < (end ?? Infinity)) {
+      seeking = false
+      context.play()
+    }
+    if (started && end !== null && time >= end) { finish(); return }
     if (hasCues.value && narration) {
       let index = 0
       for (let i = 0; i < cues.value.length; i++) { if (time * rate >= Number(cues.value[i])) index = i; else break }
       activeSentence.value = index
     }
   })
-  context.onEnded(() => { if (audio === context) stopPlayback() })
-  context.onError(() => { if (audio === context) { stopPlayback(); uni.showToast({title:'音频暂时无法播放',icon:'none'}) } })
+  context.onEnded(finish)
+  context.onError(() => {
+    if (audio !== context) return
+    finish(); uni.showToast({title:'音频暂时无法播放',icon:'none'})
+  })
+  startupTimer = setTimeout(() => {
+    if (audio === context && !started) {
+      finish(); uni.showToast({title:'音频定位失败，请重试',icon:'none'})
+    }
+  }, 12000)
+  context.src = url
+  // Some WeChat versions emit canplay only after play is requested.
   context.play()
 }
 function toggleNarration() {
@@ -100,6 +152,7 @@ function playSentence(index) {
   if (!hasCues.value || index < 0 || index >= cues.value.length) return
   startAudio(props.apiArticle.narrationUrl, Number(cues.value[index]), index+1 < cues.value.length ? Number(cues.value[index+1]) : null)
 }
+function ignoreTap() {}
 function openFollow(index) {
   if (!hasCues.value) return
   selectedSentence.value = null; sheetClosing.value = false
