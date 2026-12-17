@@ -1,6 +1,6 @@
 <template>
   <StudyLayout v-if="ready && apiWord" ref="studyLayoutRef" title="单词详解" theme-class="word-paper-theme">
-    <view class="page word-detail-page" :class="{ 'has-fixed-action': !readOnly || searchEntry }"><view class="word-hero"><view class="word-hero-top"><view class="word-source"><text class="eyebrow">{{ dailyStudy ? '今日单词' : readingId ? '本文重点词汇' : '单词详解' }}</text><text v-if="apiWordIds.length" class="word-source-progress">{{ apiWordPosition + 1 }}/{{ apiWordIds.length }}</text></view><text class="favorite-toggle" :class="{active:isFavorite}" @tap="toggleFavorite">{{ isFavorite ? '★' : '☆' }}</text></view><text class="word-display">{{ currentWord.word }}</text><view class="pronounce-row"><text class="pronunciation">{{ currentWord.ipa }}</text><view v-if="apiWord.audioAsset" class="audio-play" :class="{playing:audioPlaying}" role="button" aria-label="播放单词发音" @tap.stop="playAudio"><text class="audio-symbol">{{ audioPlaying ? "Ⅱ" : "▶" }}</text></view></view><view class="word-badges"><text v-if="!currentWord.senses?.length" class="tag">{{ currentWord.pos }}</text><text v-if="currentWord.frequency" class="tag">{{ currentWord.frequency }}</text><text v-if="dailyStudy && isLearned && !isTodayDone" class="tag prior-learned-tag">曾学过 · 今日待练</text><text v-else-if="isLearned" class="tag learned-tag">✓ 已学完</text></view><view v-if="currentWord.senses?.length" class="word-senses"><view v-for="(sense,index) in currentWord.senses" :key="index" class="word-sense"><text class="sense-pos">{{ sense.partOfSpeech || '释义' }}</text><text class="meaning">{{ sense.meaning }}</text></view></view><text v-else class="meaning">{{ currentWord.meaning }}</text></view><view v-if="versionOptions.length" class="version-picker"><text>{{ versionName }}</text><text v-if="versionOptions.length > 1" @tap="chooseVersion">切换版本 ›</text></view><view v-if="content.type === 'officialAccount'" class="card source-card"><text class="detail-label">公众号文章</text><text class="card-title">{{ content.title || '查看关联的公众号文章' }}</text><text class="card-sub">{{ content.summary || '词汇详解内容来自关联的公众号文章。' }}</text><button class="source-button" @tap="openOfficialArticle(content)">阅读公众号原文</button></view><StructuredWordDetail v-else-if="content.type === 'structured'" :sections="content.sections || []" @scroll-to-section="scrollToSection" /><rich-text v-else class="word-detail-content" :nodes="content.html" /><view class="detail-feedback"><FeedbackEntry target-type="word" :target-id="apiWord.id" :target-title="currentWord.word" /></view></view>
+    <view class="page word-detail-page" :class="{ 'has-fixed-action': !readOnly || searchEntry }"><view class="word-hero"><view class="word-hero-top"><view class="word-source"><text class="eyebrow">{{ dailyStudy ? '今日单词' : readingId ? '本文重点词汇' : '单词详解' }}</text><text v-if="apiWordIds.length" class="word-source-progress">{{ apiWordPosition + 1 }}/{{ apiWordIds.length }}</text></view><text class="favorite-toggle" :class="{active:isFavorite}" @tap="toggleFavorite">{{ isFavorite ? '★' : '☆' }}</text></view><text class="word-display">{{ currentWord.word }}</text><view class="pronounce-row"><text class="pronunciation">{{ currentWord.ipa }}</text><view v-if="apiWord.audioAsset" class="audio-play" :class="{playing:audioPlaying}" role="button" aria-label="播放单词发音" @tap.stop="playAudio()"><text class="audio-symbol">{{ audioPlaying ? "Ⅱ" : "▶" }}</text></view><view v-if="apiWord.audioAsset && speeds.length > 1" class="speed-options"><text v-for="speed in speeds" :key="speed" :class="{selected:audioSpeed===speed}" @tap="selectSpeed(speed)">{{ speed === 1 ? "正常" : speed + "×" }}</text></view></view><view class="word-badges"><text v-if="!currentWord.senses?.length" class="tag">{{ currentWord.pos }}</text><text v-if="currentWord.frequency" class="tag">{{ currentWord.frequency }}</text><text v-if="dailyStudy && isLearned && !isTodayDone" class="tag prior-learned-tag">曾学过 · 今日待练</text><text v-else-if="isLearned" class="tag learned-tag">✓ 已学完</text></view><view v-if="currentWord.senses?.length" class="word-senses"><view v-for="(sense,index) in currentWord.senses" :key="index" class="word-sense"><text class="sense-pos">{{ sense.partOfSpeech || '释义' }}</text><text class="meaning">{{ sense.meaning }}</text></view></view><text v-else class="meaning">{{ currentWord.meaning }}</text></view><view v-if="versionOptions.length" class="version-picker"><text>{{ versionName }}</text><text v-if="versionOptions.length > 1" @tap="chooseVersion">切换版本 ›</text></view><view v-if="content.type === 'officialAccount'" class="card source-card"><text class="detail-label">公众号文章</text><text class="card-title">{{ content.title || '查看关联的公众号文章' }}</text><text class="card-sub">{{ content.summary || '词汇详解内容来自关联的公众号文章。' }}</text><button class="source-button" @tap="openOfficialArticle(content)">阅读公众号原文</button></view><StructuredWordDetail v-else-if="content.type === 'structured'" :sections="content.sections || []" @scroll-to-section="scrollToSection" /><rich-text v-else class="word-detail-content" :nodes="content.html" /><view class="detail-feedback"><FeedbackEntry target-type="word" :target-id="apiWord.id" :target-title="currentWord.word" /></view></view>
     <template v-if="!readOnly || searchEntry" #fixed-action>
       <view class="word-detail-fixed-action">
         <button class="primary-button" @tap="beginSpelling">{{ Number(apiWord.questionCount) ? '下一步 · 配套练习' : '下一步 · 拼写练习' }}</button>
@@ -10,7 +10,7 @@
   <StudyLayout v-else title="单词详解"><view class="page"><view class="card word-empty"><text class="card-title">{{ loadError || '正在加载单词…' }}</text></view></view></StudyLayout>
 </template>
 <script setup>
-import { computed, ref, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { onLoad, onShow, onHide } from '@dcloudio/uni-app'
 import StudyLayout from '../../components/StudyLayout.vue'
 import FeedbackEntry from '../../components/FeedbackEntry.vue'
@@ -21,15 +21,18 @@ import { readingApi } from '../../services/reading-api.js'
 import { cachedVocabularyBook } from '../../services/vocabulary-book.js'
 import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, setWordFavoriteOnServer } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
+const speeds = computed(() => [1, 0.75, 0.5].filter(speed => speed === 1 || apiWord.value?.audioVariants?.[String(speed)]))
+const audioSpeed = ref(1)
+function selectSpeed(speed) { audioSpeed.value = speed; playAudio(true) }
 const audioPlaying = ref(false)
 let audioContext = null
 function stopAudio() {
   if (audioContext) { audioContext.stop(); audioContext.destroy(); audioContext = null }
   audioPlaying.value = false
 }
-function playAudio() {
-  if (audioPlaying.value) { stopAudio(); return }
-  const url = apiWord.value?.audioAsset
+function playAudio(restart = false) {
+  if (audioPlaying.value && !restart) { stopAudio(); return }
+  const url = audioSpeed.value === 1 ? apiWord.value?.audioAsset : apiWord.value?.audioVariants?.[String(audioSpeed.value)]
   if (!url) return
   stopAudio()
   const context = uni.createInnerAudioContext()
@@ -44,6 +47,7 @@ function playAudio() {
   })
   context.play()
 }
+watch(() => apiWord.value?.id, () => { stopAudio(); audioSpeed.value = 1 })
 onHide(stopAudio)
 onBeforeUnmount(stopAudio)
 const ready = ref(false)
@@ -119,6 +123,10 @@ function scrollToSection(position) {
 </script>
 
 <style scoped>
+.speed-options{display:flex;gap:8rpx;align-items:center;margin-top:10rpx}
+.speed-options text{padding:5rpx 12rpx;border-radius:14rpx;color:#927963;font-size:20rpx;background:#f4e9d4}
+.speed-options text.selected{background:#e9edcf;color:#667143;font-weight:650}
+
 .pronounce-row{display:flex;align-items:center;gap:14rpx}
 .audio-play{display:flex;align-items:center;justify-content:center;width:54rpx;height:54rpx;border:1rpx solid #d9bd83;border-radius:50%;background:#fff8e8;color:#866037}
 .audio-play.playing{background:#e9edcf;color:#667143}
