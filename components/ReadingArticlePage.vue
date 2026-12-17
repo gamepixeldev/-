@@ -5,7 +5,7 @@
       <view class="story-banner" :class="[article.theme, {'has-detail-image': article.detailImageUrl}]"><image v-if="article.detailImageUrl" class="story-cover-image" :src="article.detailImageUrl" mode="aspectFill" /><template v-else><text class="story-emoji">{{ article.icon }}</text><text class="story-banner-title">{{ article.title }}</text></template></view>
       <view v-if="Boolean(apiArticle.narrationUrl) || hasSentenceAudio" class="listen-card">
         <view class="listen-main" @tap="toggleNarration()"><text class="listen-play">{{ narrationPlaying ? 'Ⅱ' : '▶' }}</text><view><text class="listen-title">文章朗读</text><text class="listen-caption">{{ narrationPlaying ? '正在播放' : '听原音 · 随文阅读' }}</text></view></view>
-        <text v-if="hasCues" class="follow-entry" @tap="openFollow(0)">逐句跟读 ›</text>
+        <view v-if="hasCues" class="follow-entry" @tap="openFollow(0)"><view class="mic-icon"><view class="mic-capsule"></view><view class="mic-cradle"></view><view class="mic-stem"></view></view><text>逐句跟读</text></view>
         <text v-if="availableSpeeds.length > 1" class="speed-pill" @tap="cycleSpeed()">{{ speed }}×</text>
       </view>
       <view class="reading-text"><view v-for="(paragraph,p) in article.paragraphs" :key="p" class="paragraph"><template v-if="showAllTranslations"><view v-for="(sentence,s) in paragraph" :key="s" class="sentence-translation-block"><text class="sentence sentence-tappable" :class="{'sentence-playing':playing && activeSentence === flatIndex(p,s)}" @tap.stop="showSentenceTranslation(p,s)">{{ formatEnglish(sentence) }}</text><text v-if="article.sentenceTranslations?.[p]?.[s]" class="sentence-translation-line">{{ article.sentenceTranslations[p][s] }}</text></view></template><template v-else><text v-for="(sentence,s) in paragraph" :key="s" class="sentence sentence-tappable" :class="{'sentence-playing':playing && activeSentence === flatIndex(p,s)}" @tap.stop="showSentenceTranslation(p,s)">{{ formatEnglish(sentence) }}{{ s < paragraph.length - 1 ? '\u00a0' : '' }}</text></template><text v-if="!showAllTranslations" class="paragraph-translation-toggle" :class="{active:paragraphTranslations[p]}" @tap.stop="toggleParagraphTranslation(p)">译</text><text v-if="paragraphTranslations[p]" class="translation-line paragraph-translation-reveal">{{ article.translations[p] }}</text></view></view>
@@ -16,11 +16,11 @@
       <view class="reading-completion"><button class="primary-button" :class="{'reading-done':readingCompleted}" @tap="completeReading">{{ readingCompleted ? '✓ 已完成阅读' : '阅读完成' }}</button></view><FeedbackEntry target-type="reading" :target-id="apiArticle.id" :target-title="article.title" /><view class="bottom-spacer"></view>
     </view>
     <template #overlay><view v-if="readingCompleted && hasSentenceTranslations" class="reading-translation-float" :class="{active:showAllTranslations}" :aria-label="showAllTranslations ? '收起全文译文' : '显示全文译文'" @tap="showAllTranslations=!showAllTranslations"><text>{{ showAllTranslations ? '英' : '译' }}</text></view><view v-if="selectedSentence !== null" class="translation-sheet-mask" :class="{'is-closing':sheetClosing}" @tap="closeSentenceTranslation"><view class="translation-sheet" @tap.stop="ignoreTap"><view class="translation-sheet-grabber"></view><view class="translation-sheet-heading"><text>句子翻译</text><text class="translation-sheet-close" @tap="closeSentenceTranslation">×</text></view><text class="translation-sheet-english">{{ selectedSentence.english }}</text><text class="translation-sheet-chinese">{{ selectedSentence.translation || '这句话的翻译暂未添加' }}</text>
-        <view v-if="hasCues" class="sheet-actions"><text @tap="playSentence(selectedSentence.index)">▶ 听原音</text><text @tap="openFollow(selectedSentence.index)">🎙 跟读</text></view></view></view>
+        <view v-if="hasCues" class="sheet-actions"><text @tap="playSentence(selectedSentence.index)">▶ 听原音</text><view class="follow-chip" @tap="openFollow(selectedSentence.index)"><view class="mic-icon"><view class="mic-capsule"></view><view class="mic-cradle"></view><view class="mic-stem"></view></view><text>跟读</text></view></view></view></view>
       <view v-if="followIndex !== null" class="translation-sheet-mask" @tap="closeFollow"><view class="translation-sheet follow-sheet" @tap.stop="ignoreTap">
         <view class="translation-sheet-grabber"></view><view class="translation-sheet-heading"><text>逐句跟读 {{ followIndex + 1 }}/{{ flatSentences.length }}</text><text class="translation-sheet-close" @tap="closeFollow">×</text></view>
         <text class="translation-sheet-english">{{ flatSentences[followIndex]?.english }}</text>
-        <view class="follow-actions"><text @tap="playSentence(followIndex)">▶ 听原音</text><text class="record-action" @tap="toggleRecording()">{{ recording ? '■ 停止录音' : '🎙 开始跟读' }}</text><text v-if="recordedPath" @tap="playRecording()">▷ 回听</text></view>
+        <view class="follow-actions"><view class="original-action" :class="{ 'original-playing': originalPlaying }" @tap="toggleOriginal()"><text>{{ originalPlaying ? 'Ⅱ' : '▶' }}</text><text>{{ originalPlaying ? '停止原音' : '听原音' }}</text></view><view class="record-action" @tap="toggleRecording()"><view v-if="!recording" class="mic-icon"><view class="mic-capsule"></view><view class="mic-cradle"></view><view class="mic-stem"></view></view><text>{{ recording ? '■ 停止录音' : '开始跟读' }}</text></view><text v-if="recordedPath" @tap="playRecording()">▷ 回听</text></view>
         <view class="follow-nav"><text @tap="moveFollow(-1)">上一句</text><text @tap="moveFollow(1)">下一句 ›</text></view>
       </view></view></template>
   </StudyLayout>
@@ -56,7 +56,8 @@ const availableSpeeds = computed(() => [0.75, 1, 1.25].filter(rate => rate === 1
   : props.apiArticle.narrationVariants?.[String(rate)])))
 function narrationUrl(rate = 1) { return rate === 1 ? props.apiArticle.narrationUrl : props.apiArticle.narrationVariants?.[String(rate)] }
 let fullNarration = false
-const followIndex = ref(null), recording = ref(false), recordedPath = ref('')
+const followIndex = ref(null), recording = ref(false), recordedPath = ref(''), originalPlaying = ref(false)
+let originalRequest = false
 let audio = null, recorder = null, recordingActive = false, segmentEnd = null
 let segmentTimer = null, startupTimer = null, sequenceIndex = -1, sequenceMode = false
 function flatIndex(p,s) { return flatSentences.value.findIndex(item => item.p === p && item.s === s) }
@@ -72,7 +73,7 @@ function stopPlayback() {
     try { old.stop() } catch (_) {}
     try { old.destroy() } catch (_) {}
   }
-  playing.value = false; narrationPlaying.value = false; activeSentence.value = -1; segmentEnd = null; fullNarration = false
+  playing.value = false; narrationPlaying.value = false; originalPlaying.value = false; originalRequest = false; activeSentence.value = -1; segmentEnd = null; fullNarration = false
 }
 function startAudio(url, start = 0, end = null, rate = 1, narration = false) {
   if (!url) return
@@ -107,6 +108,7 @@ function startAudio(url, start = 0, end = null, rate = 1, narration = false) {
     if (start > 0 && !prepared) { context.pause(); prepare(); return }
     if (seeking) return
     playing.value = true
+    originalPlaying.value = originalRequest
     narrationPlaying.value = fullNarration || sequenceMode
     beginSegment()
   })
@@ -191,6 +193,11 @@ function playSentence(index) {
   startAudio(props.apiArticle.narrationUrl, Number(cues.value[index]), index+1 < cues.value.length ? Number(cues.value[index+1]) : null)
 }
 function ignoreTap() {}
+function toggleOriginal() {
+  if (originalPlaying.value || originalRequest) { stopPlayback(); return }
+  playSentence(followIndex.value)
+  if (audio) { originalRequest = true; originalPlaying.value = playing.value }
+}
 function openFollow(index) {
   if (!hasCues.value) return
   selectedSentence.value = null; sheetClosing.value = false
@@ -307,4 +314,17 @@ async function completeReading() {
 .follow-actions .record-action{background:#527ee8;color:#fff}
 .follow-nav{justify-content:space-between;border-top:1px solid #e3e9f2;padding-top:18rpx}
 .external-theme .listen-card{background:#f5e8d0;color:#795337}
+
+.follow-entry,.follow-chip,.record-action{display:flex;align-items:center;justify-content:center;gap:9rpx;flex-shrink:0;min-height:64rpx;padding:0 15rpx;border-radius:16rpx;background:#dce7ff;color:#395fa8;font-size:24rpx;font-weight:650}
+.mic-icon{position:relative;display:block;flex:none;width:32rpx;height:38rpx;color:inherit}
+.mic-capsule{position:absolute;left:10rpx;top:1rpx;width:12rpx;height:23rpx;border:3rpx solid currentColor;border-radius:9rpx;box-sizing:border-box}
+.mic-cradle{position:absolute;left:4rpx;top:12rpx;width:24rpx;height:17rpx;border:3rpx solid currentColor;border-top:0;border-radius:0 0 14rpx 14rpx;box-sizing:border-box}
+.mic-stem{position:absolute;left:15rpx;top:28rpx;width:3rpx;height:7rpx;background:currentColor}
+.mic-stem::after{content:'';position:absolute;left:-5rpx;bottom:0;width:13rpx;height:3rpx;border-radius:3rpx;background:currentColor}
+.follow-chip{background:#e8efff}.record-action{background:#527ee8;color:white}
+.external-theme .follow-entry{background:#ead8b6;color:#795337}
+
+.follow-actions .original-action{display:flex;align-items:center;justify-content:center;gap:8rpx;min-height:64rpx;padding:0 20rpx;border-radius:16rpx;background:#e8efff;color:#4269b2}
+.follow-actions .original-action text{padding:0;background:transparent;font-size:24rpx}
+.follow-actions .original-playing{background:#d5e3ff;color:#315cad}
 </style>
