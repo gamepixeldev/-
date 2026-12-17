@@ -16,11 +16,11 @@
       <view class="reading-completion"><button class="primary-button" :class="{'reading-done':readingCompleted}" @tap="completeReading">{{ readingCompleted ? '✓ 已完成阅读' : '阅读完成' }}</button></view><FeedbackEntry target-type="reading" :target-id="apiArticle.id" :target-title="article.title" /><view class="bottom-spacer"></view>
     </view>
     <template #overlay><view v-if="readingCompleted && hasSentenceTranslations" class="reading-translation-float" :class="{active:showAllTranslations}" :aria-label="showAllTranslations ? '收起全文译文' : '显示全文译文'" @tap="showAllTranslations=!showAllTranslations"><text>{{ showAllTranslations ? '英' : '译' }}</text></view><view v-if="selectedSentence !== null" class="translation-sheet-mask" :class="{'is-closing':sheetClosing}" @tap="closeSentenceTranslation"><view class="translation-sheet" @tap.stop="ignoreTap"><view class="translation-sheet-grabber"></view><view class="translation-sheet-heading"><text>句子翻译</text><text class="translation-sheet-close" @tap="closeSentenceTranslation">×</text></view><text class="translation-sheet-english">{{ selectedSentence.english }}</text><text class="translation-sheet-chinese">{{ selectedSentence.translation || '这句话的翻译暂未添加' }}</text>
-        <view v-if="hasCues" class="sheet-actions"><text @tap="playSentence(selectedSentence.index)">▶ 听原音</text><view class="follow-chip" @tap="openFollow(selectedSentence.index)"><view class="mic-icon"><view class="mic-capsule"></view><view class="mic-cradle"></view><view class="mic-stem"></view></view><text>跟读</text></view></view></view></view>
+        <view v-if="hasCues" class="sheet-actions"><view class="original-action" :class="{'original-playing':originalPlaying}" @tap="toggleOriginal(selectedSentence.index)"><text>{{ originalPlaying ? 'Ⅱ' : '▶' }} {{ originalPlaying ? '停止原音' : '听原音' }}</text></view><view class="follow-chip" @tap="openFollow(selectedSentence.index)"><view class="mic-icon"><view class="mic-capsule"></view><view class="mic-cradle"></view><view class="mic-stem"></view></view><text>跟读</text></view></view></view></view>
       <view v-if="followIndex !== null" class="translation-sheet-mask" @tap="closeFollow"><view class="translation-sheet follow-sheet" @tap.stop="ignoreTap">
         <view class="translation-sheet-grabber"></view><view class="translation-sheet-heading"><text>逐句跟读 {{ followIndex + 1 }}/{{ flatSentences.length }}</text><text class="translation-sheet-close" @tap="closeFollow">×</text></view>
         <text class="translation-sheet-english">{{ flatSentences[followIndex]?.english }}</text>
-        <view class="follow-actions"><view class="original-action" :class="{ 'original-playing': originalPlaying }" @tap="toggleOriginal()"><text>{{ originalPlaying ? 'Ⅱ' : '▶' }}</text><text>{{ originalPlaying ? '停止原音' : '听原音' }}</text></view><view class="record-action" @tap="toggleRecording()"><view v-if="!recording" class="mic-icon"><view class="mic-capsule"></view><view class="mic-cradle"></view><view class="mic-stem"></view></view><text>{{ recording ? '■ 停止录音' : '开始跟读' }}</text></view><text v-if="recordedPath" @tap="playRecording()">▷ 回听</text></view>
+        <view class="follow-actions"><view class="original-action" :class="{ 'original-playing': originalPlaying }" @tap="toggleOriginal(followIndex)"><text>{{ originalPlaying ? 'Ⅱ' : '▶' }}</text><text>{{ originalPlaying ? '停止原音' : '听原音' }}</text></view><view class="record-action" @tap="toggleRecording()"><view v-if="!recording" class="mic-icon"><view class="mic-capsule"></view><view class="mic-cradle"></view><view class="mic-stem"></view></view><text>{{ recording ? '■ 停止录音' : '开始跟读' }}</text></view><text v-if="recordedPath" @tap="playRecording()">▷ 回听</text></view>
         <view class="follow-nav"><text @tap="moveFollow(-1)">上一句</text><text @tap="moveFollow(1)">下一句 ›</text></view>
       </view></view></template>
   </StudyLayout>
@@ -193,9 +193,9 @@ function playSentence(index) {
   startAudio(props.apiArticle.narrationUrl, Number(cues.value[index]), index+1 < cues.value.length ? Number(cues.value[index+1]) : null)
 }
 function ignoreTap() {}
-function toggleOriginal() {
+function toggleOriginal(index) {
   if (originalPlaying.value || originalRequest) { stopPlayback(); return }
-  playSentence(followIndex.value)
+  playSentence(index)
   if (audio) { originalRequest = true; originalPlaying.value = playing.value }
 }
 function openFollow(index) {
@@ -279,6 +279,7 @@ function showSentenceTranslation(paragraphIndex,sentenceIndex) {
 }
 function closeSentenceTranslation() {
   if (!selectedSentence.value || sheetClosing.value) return
+  if (originalRequest) stopPlayback()
   sheetClosing.value = true
   sheetTimer = setTimeout(() => { selectedSentence.value = null; sheetClosing.value = false }, 220)
 }
@@ -327,4 +328,43 @@ async function completeReading() {
 .follow-actions .original-action{display:flex;align-items:center;justify-content:center;gap:8rpx;min-height:64rpx;padding:0 20rpx;border-radius:16rpx;background:#e8efff;color:#4269b2}
 .follow-actions .original-action text{padding:0;background:transparent;font-size:24rpx}
 .follow-actions .original-playing{background:#d5e3ff;color:#315cad}
+
+/* Keep button labels free of the standalone text chip styles. */
+.follow-actions .record-action,.follow-actions .original-action{
+  display:flex;align-items:center;justify-content:center;gap:8rpx;
+  height:64rpx;min-height:64rpx;padding:0 20rpx;box-sizing:border-box;
+  border-radius:16rpx;background:#e8efff;color:#4269b2;
+  font-size:24rpx;font-weight:400
+}
+.follow-actions .record-action text,.follow-actions .original-action text,
+.sheet-actions .follow-chip text{
+  padding:0;background:transparent;border-radius:0;color:inherit;
+  font-size:24rpx;font-weight:400;line-height:1.3
+}
+.follow-actions .record-action .mic-icon,.sheet-actions .follow-chip .mic-icon{
+  width:25rpx;height:30rpx
+}
+.follow-actions .record-action .mic-capsule,.sheet-actions .follow-chip .mic-capsule{
+  left:8rpx;top:1rpx;width:10rpx;height:18rpx;border-width:2rpx
+}
+.follow-actions .record-action .mic-cradle,.sheet-actions .follow-chip .mic-cradle{
+  left:3rpx;top:9rpx;width:19rpx;height:14rpx;border-width:2rpx
+}
+.follow-actions .record-action .mic-stem,.sheet-actions .follow-chip .mic-stem{
+  left:12rpx;top:22rpx;width:2rpx;height:6rpx
+}
+.follow-actions .record-action .mic-stem::after,.sheet-actions .follow-chip .mic-stem::after{
+  left:-4rpx;width:10rpx;height:2rpx
+}
+.sheet-actions .follow-chip{min-height:64rpx;padding:0 20rpx;background:#e8efff;color:#4269b2}
+.follow-actions .original-playing{background:#d5e3ff;color:#315cad}
+
+.sheet-actions .follow-chip .mic-icon{width:20rpx;height:25rpx}
+.sheet-actions .follow-chip .mic-capsule{left:6rpx;top:1rpx;width:8rpx;height:15rpx;border-width:2rpx}
+.sheet-actions .follow-chip .mic-cradle{left:2rpx;top:8rpx;width:16rpx;height:11rpx;border-width:2rpx}
+.sheet-actions .follow-chip .mic-stem{left:9rpx;top:18rpx;width:2rpx;height:5rpx}
+.sheet-actions .follow-chip .mic-stem::after{left:-3rpx;width:8rpx;height:2rpx}
+.sheet-actions .original-action{display:flex;align-items:center;justify-content:center;min-height:64rpx;padding:0 20rpx;border-radius:16rpx;background:#e8efff;color:#4269b2}
+.sheet-actions .original-action text{padding:0;background:transparent;color:inherit;font-size:24rpx}
+.sheet-actions .original-playing{background:#d5e3ff;color:#315cad}
 </style>
