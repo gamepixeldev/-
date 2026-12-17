@@ -6,7 +6,7 @@
       <view v-if="apiArticle.narrationUrl" class="listen-card">
         <view class="listen-main" @tap="toggleNarration"><text class="listen-play">{{ playing ? 'Ⅱ' : '▶' }}</text><view><text class="listen-title">文章朗读</text><text class="listen-caption">{{ playing ? '正在播放' : '听原音 · 随文阅读' }}</text></view></view>
         <text v-if="hasCues" class="follow-entry" @tap="openFollow(0)">逐句跟读 ›</text>
-        <text v-if="hasCues" class="speed-pill" @tap="cycleSpeed">{{ speed }}×</text>
+        <text v-if="availableSpeeds.length > 1" class="speed-pill" @tap="cycleSpeed">{{ speed }}×</text>
       </view>
       <view class="reading-text"><view v-for="(paragraph,p) in article.paragraphs" :key="p" class="paragraph"><template v-if="showAllTranslations"><view v-for="(sentence,s) in paragraph" :key="s" class="sentence-translation-block"><text class="sentence sentence-tappable" :class="{'sentence-playing':playing && activeSentence === flatIndex(p,s)}" @tap.stop="showSentenceTranslation(p,s)">{{ formatEnglish(sentence) }}</text><text v-if="article.sentenceTranslations?.[p]?.[s]" class="sentence-translation-line">{{ article.sentenceTranslations[p][s] }}</text></view></template><template v-else><text v-for="(sentence,s) in paragraph" :key="s" class="sentence sentence-tappable" :class="{'sentence-playing':playing && activeSentence === flatIndex(p,s)}" @tap.stop="showSentenceTranslation(p,s)">{{ formatEnglish(sentence) }}{{ s < paragraph.length - 1 ? '\u00a0' : '' }}</text></template><text v-if="!showAllTranslations" class="paragraph-translation-toggle" :class="{active:paragraphTranslations[p]}" @tap.stop="toggleParagraphTranslation(p)">译</text><text v-if="paragraphTranslations[p]" class="translation-line paragraph-translation-reveal">{{ article.translations[p] }}</text></view></view>
       <view v-if="copyrightNote" class="copyright-note"><text>{{ copyrightNote }}</text></view>
@@ -49,28 +49,30 @@ const flatSentences = computed(() => article.value.paragraphs.flatMap((paragraph
 const cues = computed(() => Array.isArray(props.apiArticle.narrationCues) ? props.apiArticle.narrationCues : [])
 const hasCues = computed(() => cues.value.length > 0 && cues.value.length === flatSentences.value.length)
 const playing = ref(false), activeSentence = ref(-1), speed = ref(1)
+const availableSpeeds = computed(() => [0.75, 1, 1.25].filter(rate => rate === 1 || props.apiArticle.narrationVariants?.[String(rate)]))
+function narrationUrl(rate = 1) { return rate === 1 ? props.apiArticle.narrationUrl : props.apiArticle.narrationVariants?.[String(rate)] }
+let fullNarration = false
 const followIndex = ref(null), recording = ref(false), recordedPath = ref('')
 let audio = null, recorder = null, recordingActive = false, segmentEnd = null, recordingAllowed = false
 function flatIndex(p,s) { return flatSentences.value.findIndex(item => item.p === p && item.s === s) }
 function stopPlayback() {
   if (audio) { const old = audio; audio = null; old.stop(); old.destroy() }
-  playing.value = false; activeSentence.value = -1; segmentEnd = null
+  playing.value = false; activeSentence.value = -1; segmentEnd = null; fullNarration = false
 }
-function startAudio(url, start = 0, end = null, rate = 1) {
+function startAudio(url, start = 0, end = null, rate = 1, narration = false) {
   if (!url) return
   stopPlayback()
   const context = uni.createInnerAudioContext()
-  audio = context; segmentEnd = end; context.src = url
-  context.playbackRate = rate
-  context.onCanplay(() => { if (audio !== context) return; context.playbackRate = rate; if (start > 0) context.seek(start) })
+  audio = context; segmentEnd = end; fullNarration = narration; context.src = url
+  context.onCanplay(() => { if (audio !== context) return; if (start > 0) context.seek(start) })
   context.onPlay(() => { if (audio === context) playing.value = true })
   context.onTimeUpdate(() => {
     if (audio !== context) return
     const time = context.currentTime
     if (segmentEnd !== null && time >= segmentEnd) { stopPlayback(); return }
-    if (hasCues.value && url === props.apiArticle.narrationUrl) {
+    if (hasCues.value && narration) {
       let index = 0
-      for (let i = 0; i < cues.value.length; i++) { if (time >= Number(cues.value[i])) index = i; else break }
+      for (let i = 0; i < cues.value.length; i++) { if (time * rate >= Number(cues.value[i])) index = i; else break }
       activeSentence.value = index
     }
   })
@@ -80,10 +82,20 @@ function startAudio(url, start = 0, end = null, rate = 1) {
 }
 function toggleNarration() {
   if (playing.value && audio) { audio.pause(); playing.value = false; return }
-  if (audio && segmentEnd === null && audio.src === props.apiArticle.narrationUrl) { audio.play(); return }
-  startAudio(props.apiArticle.narrationUrl, 0, null, speed.value)
+  if (audio && fullNarration && segmentEnd === null) { audio.play(); return }
+  startAudio(narrationUrl(speed.value), 0, null, speed.value, true)
 }
-function cycleSpeed() { const rates = [1, 0.75, 1.25]; speed.value = rates[(rates.indexOf(speed.value)+1)%rates.length]; if (playing.value) { const time = audio?.currentTime || 0; startAudio(props.apiArticle.narrationUrl,time,null,speed.value) } }
+function cycleSpeed() {
+  const rates = availableSpeeds.value
+  const previous = speed.value
+  const next = rates[(rates.indexOf(previous) + 1) % rates.length]
+  if (!next || next === previous) return
+  const wasPlaying = playing.value && fullNarration
+  const originalTime = fullNarration ? (audio?.currentTime || 0) * previous : 0
+  speed.value = next
+  if (wasPlaying) startAudio(narrationUrl(next), originalTime / next, null, next, true)
+  else if (fullNarration) stopPlayback()
+}
 function playSentence(index) {
   if (!hasCues.value || index < 0 || index >= cues.value.length) return
   startAudio(props.apiArticle.narrationUrl, Number(cues.value[index]), index+1 < cues.value.length ? Number(cues.value[index+1]) : null)
@@ -131,7 +143,7 @@ const sheetClosing = ref(false)
 const hasSentenceTranslations = computed(() => Boolean(article.value?.sentenceTranslations?.some(paragraph => paragraph.some(translation => String(translation || '').trim().length > 0))))
 const copyrightNote = computed(() => String(props.apiArticle?.rightsNote || props.apiSeries?.rightsNote || '').trim())
 let sheetTimer
-watch(() => article.value?.id, () => { stopRecording(); stopPlayback(); followIndex.value = null; recordedPath.value = ''; paragraphTranslations.value = {}; selectedSentence.value = null; showAllTranslations.value = false; sheetClosing.value = false; clearTimeout(sheetTimer) })
+watch(() => article.value?.id, () => { stopRecording(); stopPlayback(); followIndex.value = null; recordedPath.value = ''; speed.value = 1; paragraphTranslations.value = {}; selectedSentence.value = null; showAllTranslations.value = false; sheetClosing.value = false; clearTimeout(sheetTimer) })
 const serverCompletion = ref(currentStudyProgress())
 const savingCompletion = ref(false)
 const readingCompleted = computed(() => Boolean(serverCompletion.value?.readingIds?.includes(Number(props.apiArticle.id))))
