@@ -16,7 +16,7 @@
       <view class="reading-completion"><button class="primary-button" :class="{'reading-done':readingCompleted}" @tap="completeReading">{{ readingCompleted ? '✓ 已完成阅读' : '阅读完成' }}</button></view><FeedbackEntry target-type="reading" :target-id="apiArticle.id" :target-title="article.title" /><view class="bottom-spacer"></view>
     </view>
     <template #overlay><view v-if="readingCompleted && hasSentenceTranslations" class="reading-translation-float" :class="{active:showAllTranslations}" :aria-label="showAllTranslations ? '收起全文译文' : '显示全文译文'" @tap="showAllTranslations=!showAllTranslations"><text>{{ showAllTranslations ? '英' : '译' }}</text></view><view v-if="selectedSentence !== null" class="translation-sheet-mask" :class="{'is-closing':sheetClosing}" @tap="closeSentenceTranslation"><view class="translation-sheet" @tap.stop="ignoreTap"><view class="translation-sheet-grabber"></view><view class="translation-sheet-heading"><text>句子翻译</text><text class="translation-sheet-close" @tap="closeSentenceTranslation">×</text></view><text class="translation-sheet-english">{{ selectedSentence.english }}</text><text class="translation-sheet-chinese">{{ selectedSentence.translation || '这句话的翻译暂未添加' }}</text>
-        <view v-if="hasCues" class="sheet-actions"><view class="original-action" :class="{'original-playing':originalPlaying}" @tap="toggleOriginal(selectedSentence.index)"><text>{{ originalPlaying ? 'Ⅱ' : '▶' }} {{ originalPlaying ? '停止原音' : '听原音' }}</text></view><view class="follow-chip" @tap="openFollow(selectedSentence.index)"><view class="mic-icon"><view class="mic-capsule"></view><view class="mic-cradle"></view><view class="mic-stem"></view></view><text>跟读</text></view></view></view></view>
+        <view v-if="hasCues" class="sheet-actions"><view class="original-action" :class="{'original-playing':originalPlaying}" @tap="toggleOriginal(selectedSentence.index)"><text class="play-glyph">{{ originalPlaying ? 'Ⅱ' : '▶' }}</text><text>{{ originalPlaying ? '停止原音' : '听原音' }}</text></view><view class="follow-chip" @tap="openFollow(selectedSentence.index)"><view class="mic-icon"><view class="mic-capsule"></view><view class="mic-cradle"></view><view class="mic-stem"></view></view><text>跟读</text></view></view></view></view>
       <view v-if="followIndex !== null" class="translation-sheet-mask" @tap="closeFollow"><view class="translation-sheet follow-sheet" @tap.stop="ignoreTap">
         <view class="translation-sheet-grabber"></view><view class="translation-sheet-heading"><text>逐句跟读 {{ followIndex + 1 }}/{{ flatSentences.length }}</text><text class="translation-sheet-close" @tap="closeFollow">×</text></view>
         <text class="translation-sheet-english">{{ flatSentences[followIndex]?.english }}</text>
@@ -367,4 +367,18 @@ async function completeReading() {
 .sheet-actions .original-action{display:flex;align-items:center;justify-content:center;min-height:64rpx;padding:0 20rpx;border-radius:16rpx;background:#e8efff;color:#4269b2}
 .sheet-actions .original-action text{padding:0;background:transparent;color:inherit;font-size:24rpx}
 .sheet-actions .original-playing{background:#d5e3ff;color:#315cad}
+
+.sheet-actions .original-action,.sheet-actions .follow-chip{
+  display:flex;align-items:center;justify-content:center;gap:8rpx;
+  height:64rpx;min-height:64rpx;padding:0 20rpx;box-sizing:border-box
+}
+.sheet-actions .original-action text,.sheet-actions .follow-chip text{
+  font-size:26rpx;font-weight:500;line-height:1.3;
+  color:inherit;padding:0;background:transparent
+}
+.sheet-actions .play-glyph{display:flex;align-items:center;justify-content:center;width:28rpx;height:32rpx}
+.sheet-actions .follow-chip .mic-icon{width:28rpx;height:32rpx}
+.sheet-actions .follow-chip .mic-capsule{left:9rpx;top:1rpx;width:10rpx;height:19rpx}
+.sheet-actions .follow-chip .mic-cradle{left:4rpx;top:10rpx;width:20rpx;height:14rpx}
+.sheet-actions .follow-chip .mic-stem{left:13rpx;top:23rpx;height:7rpx}
 </style>
