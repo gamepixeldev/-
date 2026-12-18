@@ -21,7 +21,7 @@ import { readingApi } from '../../services/reading-api.js'
 import { cachedVocabularyBook } from '../../services/vocabulary-book.js'
 import { currentStudyProgress, refreshStudyProgress, requireStudyLogin, setWordFavoriteOnServer } from '../../services/study-progress-api.js'
 defineOptions({ inheritAttrs: false })
-const speeds = computed(() => [1, 0.75, 0.5].filter(speed => speed === 1 || apiWord.value?.audioVariants?.[String(speed)]))
+const speeds = computed(() => [1, 0.75].filter(speed => speed === 1 || apiWord.value?.audioVariants?.[String(speed)]))
 const audioSpeed = ref(1)
 function selectSpeed(speed) { audioSpeed.value = speed; playAudio(true) }
 const audioPlaying = ref(false)
